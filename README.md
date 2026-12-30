@@ -19,7 +19,7 @@ Open [the trace viewer](docs/trace-viewer.html) in a browser after downloading t
 
 The [motion table](engine/motion.blood) supports creation, removal and safe slot reuse. The headless examples share motion and point-crossing queries. Their scoring rules live in the games.
 
-The development workspace passes 37 tests on Linux x86-64 under WSL2 and 37 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
+The development workspace passes 41 tests on Linux x86-64 under WSL2 and 41 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
 
 See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 
@@ -137,6 +137,19 @@ The game reads initial fighter X positions from Hall or racer and gate X/Z posit
 After `bash tools/editor.sh`, run `./build/workshop build/trial.scene` on a copy of Hall or River. Select the second row, move it with Left/Right and click **Try scene** or press F5. The game starts at the edited spawn. Use P and period to pause and step. F5 returns to the paused inspector, where Z still undoes the original edit. Each preview starts a fresh game. Gameplay leaves the document and its saved file untouched.
 
 The [workshop example](examples/workshop/) connects the reusable [inspector](inspector/) to the [game scenes](examples/scenes/). The standalone studio remains independent of both games. A scene that fails the game's import checks stays open for editing.
+
+### Inspect an OBJ mesh
+
+The [geometry package](geometry/) loads a limited, position-only subset of OBJ. Use the same binaries built by `bash tools/editor.sh` to export or inspect the original [beacon sample](geometry/beacon.obj).
+
+```sh
+./build/scenecli --mesh geometry/beacon.obj > build/beacon.json
+./build/studio --mesh geometry/beacon.obj
+```
+
+In the viewer use Q/E to orbit, W/S to tilt and R to reset. It centers and scales a temporary copy. JSON keeps the source coordinates in `vertices` and uses zero-based position indices in `triangles`. The loader accepts comments, `v X Y Z` and `f A B C` using positive indices into preceding vertices. It rejects unsupported directives, nonfinite coordinates and degenerate faces. It reads no external materials. Mesh previews are separate from saved transform scenes.
+
+The limits are 256 KiB per file, 1,024 bytes per line, 4,096 positions, 8,192 triangles and ±10,000 units per coordinate.
 
 ## Watch and measure Tarnwatch
 

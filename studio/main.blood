@@ -1,10 +1,17 @@
 namespace studio
 
 pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
-    fails { std.sys.IoError, std.Malformed, editor.Invalid } {
+    fails { std.sys.IoError, std.Malformed, editor.Invalid, geometry.Invalid } {
     let .Some(path) = std.sys.Env.arg(0) else {
-        std.sys.Stdio.eprintln("Pass a .scene path")
+        std.sys.Stdio.eprintln("Pass a .scene path or --mesh FILE.obj")
         return 1
+    }
+    if path == "--mesh" {
+        let .Some(source) = std.sys.Env.arg(1) else { return 1 }
+        let mesh = geometry.load_obj(source)?
+        provide { desktop.Window } {
+            return preview(mesh, std.sys.Env.arg(2).unwrap_or("") == "--smoke")
+        }
     }
     let smoke = std.sys.Env.arg(1).unwrap_or("") == "--smoke"
     let d = editor.load(path)?

@@ -19,6 +19,8 @@ pub extern service Window {
     fn wait_us(delay: u64) = "ald_wait_us"
     fn begin(background: u32, pitch: f32, yaw: f32, span: f32, center_y: f32) = "ald_begin"
     fn box(x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, color: u32) = "ald_box"
+    fn triangle(ax: f32, ay: f32, az: f32, bx: f32, by: f32, bz: f32,
+        cx: f32, cy: f32, cz: f32, color: u32) = "ald_triangle"
     fn text(x: i32, y: i32, color: u32, bytes: [u8]) = "ald_text"
     fn present() = "ald_present"
     fn finish() = "ald_finish"

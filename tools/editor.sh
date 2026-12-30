@@ -6,6 +6,18 @@ blood build scenecli.main -o build/scenecli
 blood build studio.main -o build/studio
 blood build workshop.main -o build/workshop
 blood build play.smoke.main -o build/desktop-smoke
+./build/scenecli --mesh geometry/beacon.obj | python3 -c '
+import json, sys
+data = json.load(sys.stdin)
+v, t = data["vertices"], data["triangles"]
+assert len(v) == 22 and len(t) == 36
+assert v[4] == [-0.65, 2, -0.65] and v[-1] == [0, 4.65, 0]
+assert t[0] == [0, 1, 2] and t[-1] == [20, 21, 17]
+assert all(len(face) == 3 and all(0 <= i < len(v) for i in face) for face in t)
+'
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24 -noreset' \
+    timeout 30 ./build/studio --mesh geometry/beacon.obj --smoke
+echo "Beacon OBJ exported and rendered at two angles"
 tmp="$(mktemp -d)"
 trap 'rm -f "$tmp"/{native,headless,roundtrip,invalid}.scene; rmdir "$tmp"' EXIT
 for pair in examples/arena/hall.scene,-71 examples/checkpoints/river.scene,-319 editor/preview.scene,-114; do

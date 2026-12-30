@@ -3,6 +3,7 @@
 #define GL_GLEXT_PROTOTYPES
 #include <GL/glx.h>
 #include <X11/keysym.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <time.h>
@@ -261,6 +262,22 @@ uint32_t ald_rgb(int x, int y) {
     uint8_t rgb[4] = {0};
     glReadPixels(x, height - 1 - y, 1, 1, GL_RGB, GL_UNSIGNED_BYTE, rgb);
     return (uint32_t)rgb[0] << 16 | (uint32_t)rgb[1] << 8 | rgb[2];
+}
+
+void ald_triangle(float ax, float ay, float az, float bx, float by, float bz,
+                  float cx, float cy, float cz, uint32_t color) {
+    float ux = bx-ax, uy = by-ay, uz = bz-az;
+    float vx = cx-ax, vy = cy-ay, vz = cz-az;
+    float nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx;
+    float length = sqrtf(nx*nx + ny*ny + nz*nz);
+    if (!(length > 0)) return;
+    float light = (-.36f*nx + .8f*ny + .46f*nz) / length;
+    glBegin(GL_TRIANGLES);
+    tint(color, .46f + .54f * fmaxf(0, light));
+    glVertex3f(ax, ay, az);
+    glVertex3f(bx, by, bz);
+    glVertex3f(cx, cy, cz);
+    glEnd();
 }
 
 void ald_box(float x, float y, float z, float w, float h, float d, uint32_t color) {

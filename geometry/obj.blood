@@ -1,0 +1,100 @@
+namespace geometry
+
+@derive(Copy, Eq)
+pub struct Invalid {}
+
+@derive(Copy)
+pub struct Point { pub x: f32, pub y: f32, pub z: f32 }
+
+@derive(Copy)
+pub struct Face { pub a: u64, pub b: u64, pub c: u64 }
+
+pub struct Mesh {
+    priv vertices: Vec<Point> = [],
+    priv faces: Vec<Face> = [],
+    priv low: Point = Point { x: 10000.0, y: 10000.0, z: 10000.0 },
+    priv high: Point = Point { x: -10000.0, y: -10000.0, z: -10000.0 },
+}
+
+pub fn Mesh.points(m: Mesh) -> [Point] { m.vertices.view_of() }
+pub fn Mesh.triangles(m: Mesh) -> [Face] { m.faces.view_of() }
+pub fn Mesh.minimum(m: Mesh) -> Point { m.low }
+pub fn Mesh.maximum(m: Mesh) -> Point { m.high }
+
+priv fn coordinate(s: str) -> f32 fails { Invalid } {
+    let n = std.num.parse_f32(s) ?? 10001.0f32
+    if !std.f32.is_finite(n) || n < -10000.0 || n > 10000.0 { fail Invalid {} }
+    n
+}
+
+priv fn index(s: str, count: u64) -> u64 fails { Invalid } {
+    let i = std.num.parse_u64(s) ?? 0
+    if i == 0 || i > count { fail Invalid {} }
+    i - 1
+}
+
+priv fn has_area(a: Point, b: Point, c: Point) -> bool {
+    let u = Point { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }
+    let v = Point { x: c.x - a.x, y: c.y - a.y, z: c.z - a.z }
+    let x = u.y * v.z - u.z * v.y
+    let y = u.z * v.x - u.x * v.z
+    let z = u.x * v.y - u.y * v.x
+    x * x + y * y + z * z > 0.000000000001
+}
+
+/// Position-only OBJ. All faces are triangles over earlier vertices. No
+/// directives can trigger a secondary file read or a material resolution.
+pub fn parse_obj(text: str) -> Mesh fails { Invalid } {
+    if text.len > 262144 { fail Invalid {} }
+    let m = Mesh {}
+    for line in std.text.lines(text) {
+        if line.len > 1024 { fail Invalid {} }
+        let fields = std.text.split_whitespace(line)
+        if fields.len() == 0 || std.text.starts_with(fields[0], "#") { continue }
+        if fields.len() < 4 || (fields.len() > 4 && !std.text.starts_with(fields[4], "#")) { fail Invalid {} }
+        if fields[0] == "v" {
+            if m.vertices.len() >= 4096 { fail Invalid {} }
+            let p = Point { x: coordinate(fields[1])?, y: coordinate(fields[2])?, z: coordinate(fields[3])? }
+            if p.x < m.low.x { m.low.x = p.x }
+            if p.y < m.low.y { m.low.y = p.y }
+            if p.z < m.low.z { m.low.z = p.z }
+            if p.x > m.high.x { m.high.x = p.x }
+            if p.y > m.high.y { m.high.y = p.y }
+            if p.z > m.high.z { m.high.z = p.z }
+            m.vertices.push(p)
+        } else if fields[0] == "f" {
+            if m.faces.len() >= 8192 { fail Invalid {} }
+            let n = m.vertices.len()
+            let a = index(fields[1], n)?
+            let b = index(fields[2], n)?
+            let c = index(fields[3], n)?
+            if !has_area(m.vertices[a], m.vertices[b], m.vertices[c]) { fail Invalid {} }
+            m.faces.push(Face { a, b, c })
+        } else { fail Invalid {} }
+    }
+    if m.faces.len() == 0 { fail Invalid {} }
+    m
+}
+
+pub fn load_obj(path: str) -> Mesh needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Invalid } {
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(path, 262144)?
+    parse_obj(bytes.to_str()?)?
+}
+
+/// Export the validated positions in source units and zero-based indices.
+pub fn Mesh.json(m: Mesh) -> str {
+    let out = "{\"vertices\":["
+    for i in 0..m.vertices.len() {
+        if i > 0 { out.push(",") }
+        let p = m.vertices[i]
+        out.push("[${p.x},${p.y},${p.z}]")
+    }
+    out.push("],\"triangles\":[")
+    for i in 0..m.faces.len() {
+        if i > 0 { out.push(",") }
+        let f = m.faces[i]
+        out.push("[${f.a},${f.b},${f.c}]")
+    }
+    out.push("]}\n")
+    out
+}

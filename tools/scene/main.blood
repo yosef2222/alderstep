@@ -3,8 +3,15 @@ namespace scenecli
 /// Read a versioned document, apply an ordered batch and print canonical state.
 /// The caller can redirect output to a new file. Bad edits emit no partial state.
 pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
-    fails { std.sys.IoError, std.Malformed, editor.Invalid } {
+    fails { std.sys.IoError, std.Malformed, editor.Invalid, geometry.Invalid } {
     let .Some(path) = std.sys.Env.arg(0) else { return 1 }
+    if path == "--mesh" {
+        let .Some(source) = std.sys.Env.arg(1) else { return 1 }
+        if std.sys.Env.arg(2).is_some() { return 1 }
+        let mesh = geometry.load_obj(source)?
+        std.sys.Stdio.write_out(mesh.json())?
+        return 0
+    }
     let d = editor.load(path)?
     let i: u64 = 1
     while true {

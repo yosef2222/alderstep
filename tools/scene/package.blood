@@ -2,5 +2,8 @@ Package {
     name: "scenecli"
     entry: "scenecli.main"
     caps: [.Fs, .Stdio, .Env]
-    deps: [Dep { name: "editor", caps: [.Fs] }]
+    deps: [
+        Dep { name: "editor", caps: [.Fs] }
+        Dep { name: "geometry", caps: [.Fs] }
+    ]
 }

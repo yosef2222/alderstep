@@ -4,6 +4,7 @@ Package {
     caps: [.Fs, .Env, .Stdio]
     deps: [
         Dep { name: "editor", caps: [.Fs] }
+        Dep { name: "geometry", caps: [.Fs] }
         Dep { name: "inspector", caps: [.Fs], allow_ffi: true }
         Dep { name: "desktop", caps: [], allow_ffi: true }
     ]

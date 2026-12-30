@@ -77,3 +77,9 @@ The [live impairment harness](tools/delay.py) forwards real local datagrams with
 Both games now share the same fixed-step clock between play and preview. Blood rejected importing the game and studio executable packages directly because of their window service providers. The shared scene and inspector libraries instead receive the window from each entry point. The workshop requires no network capability.
 
 The native test edited a spawn, clicked Try scene, verified player movement, returned to the original document, undid the edit and compared the on-disk file. Both games passed under Xvfb. The generic studio and CLI still matched for all three documents. Linux VM, native and optimized native runs passed all 37 workspace tests without the verdict cache. Windows passed all 37 VM tests. Tests cover quick inputs, resets, pause, step, bounded catch-up and rejecting incompatible documents.
+
+## OBJ import
+
+The [beacon](geometry/beacon.obj) was authored here as 22 positions and 36 triangular faces. The CLI exports its coordinates and zero-based indices as JSON. The native preview passed the Xvfb pixel checks before and after a camera rotation and resize. The 960 by 640 window was also inspected visually. The importer accepts position-only triangles. Saved transform documents do not yet bind a mesh to a node.
+
+The 41-test workspace passed without cached verdicts on Linux in native, release and VM modes and on Windows in the VM. Geometry tests cover bounds, coordinate validation, malformed and degenerate faces, unsupported directives, comments and capacity limits. The ten isolated core tests passed without the geometry or desktop packages.

@@ -11,12 +11,13 @@ Run `blood --version`, `python3 tools/check.py --native` and `git diff --check`.
 - [Simulation](engine/) owns stable handles, dense motion, tick boundaries, deferred edits and snapshots. The original CLI clients still produce the same two traces.
 - [Arena](examples/arena/) owns combat. [Relay](examples/relay/) shares history and prediction between the recorded TCP exchange and live UDP duel. [Netduel](examples/netduel/) has both hosts. [Play](examples/play/) provides the desktop clients.
 - [Desktop](desktop/) owns X11, GLX and basic controls. [Studio](studio/) and [scenecli](tools/scene/) use the same [document](editor/document.blood). [Workshop](examples/workshop/) combines the [inspector](inspector/) with [game scenes](examples/scenes/) for F5 previews. Keep game imports out of the editor and inspector.
+- [Geometry](geometry/) validates a limited OBJ subset. Both studio and scenecli take `--mesh FILE.obj`. The JSON export uses source units. Only the preview scales and centers its copy.
 - [Siege](examples/siege/) defines Tarnwatch. [Field](examples/field/) renders it and [scale](examples/scale/) runs the network and bot benchmarks.
 
 The simulation queue is table-local. Snapshots capture motion at tick boundaries. Games must retain their own inputs, scoring and state for rollback. Keep the two original CSV fixtures independent.
 
 ## Next checks
 
-The latest verified state includes 37 tests, local peer recovery, undoable hierarchy edits and in-window game previews. Native Windows compilation needs the development tools listed in [progress](PROGRESS.md). Recheck GitHub Actions before claiming a remote result. Earlier runs were queued without a runner at inspection.
+The latest verified state includes 41 tests, local peer recovery, undoable hierarchy edits, in-window game previews and a bounded OBJ reader. Native Windows compilation needs the development tools listed in [progress](PROGRESS.md). Recheck GitHub Actions before claiming a remote result. Earlier runs were queued without a runner at inspection.
 
-The live launcher restarts a failed client once on its original loopback port. Its checks exercise both direct and delayed recovery. A missing player still times out after five seconds. Round reset waits until the knockout leaves the 16-tick history and retains the global sequence. The next editor increment is bounded mesh import. Keep the benchmark workloads and editor independent of private game assets.
+The live launcher restarts a failed client once on its original loopback port. Its checks exercise both direct and delayed recovery. A missing player still times out after five seconds. Round reset waits until the knockout leaves the 16-tick history and retains the global sequence. The next editor increment is binding imported geometry to nodes while preserving version 1 transform scenes. Keep the benchmark workloads and editor independent of private game assets.
