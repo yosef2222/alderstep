@@ -1,5 +1,6 @@
 // Linux compatibility OpenGL backend. The Blood caller owns one open/close pair.
 #define _POSIX_C_SOURCE 200809L
+#define GL_GLEXT_PROTOTYPES
 #include <GL/glx.h>
 #include <X11/keysym.h>
 #include <stdbool.h>
@@ -14,10 +15,16 @@ static Atom wm_delete;
 static GLuint font;
 static int width, height;
 static uint32_t keys;
+static int click_x, click_y, target_w, target_h;
+static GLuint target, image, depth;
+static bool offscreen;
 
 void ald_close(void) {
     if (!display) return;
     if (context) {
+        if (target) glDeleteFramebuffers(1, &target);
+        if (depth) glDeleteRenderbuffers(1, &depth);
+        if (image) glDeleteTextures(1, &image);
         if (font) glDeleteLists(font, 128);
         glXMakeCurrent(display, None, NULL);
         glXDestroyContext(display, context);
@@ -27,6 +34,9 @@ void ald_close(void) {
     XCloseDisplay(display);
     display = NULL;
     window = colors = font = keys = 0;
+    target = image = depth = 0;
+    target_w = target_h = 0;
+    offscreen = false;
     context = NULL;
 }
 
@@ -42,7 +52,7 @@ bool ald_open(int w, int h) {
     colors = XCreateColormap(display, root, v->visual, AllocNone);
     XSetWindowAttributes wa = {
         .colormap = colors,
-        .event_mask = KeyPressMask | KeyReleaseMask | StructureNotifyMask | FocusChangeMask
+        .event_mask = KeyPressMask | KeyReleaseMask | StructureNotifyMask | FocusChangeMask | ButtonPressMask
     };
     window = XCreateWindow(display, root, 0, 0, w, h, 0, v->depth, InputOutput,
                            v->visual, CWColormap | CWEventMask, &wa);
@@ -50,6 +60,8 @@ bool ald_open(int w, int h) {
     XFree(v);
     if (!context || !glXMakeCurrent(display, window, context)) { ald_close(); return false; }
     XStoreName(display, window, "Alderstep   /   Field trials");
+    XSizeHints hints = {.flags = PMinSize, .min_width = 640, .min_height = 480};
+    XSetWMNormalHints(display, window, &hints);
     wm_delete = XInternAtom(display, "WM_DELETE_WINDOW", False);
     XSetWMProtocols(display, window, &wm_delete, 1);
     XMapWindow(display, window);
@@ -90,6 +102,7 @@ static uint32_t key_bit(KeySym k) {
 
 uint32_t ald_poll(void) {
     uint32_t pressed = 0;
+    click_x = click_y = -1;
     while (XPending(display)) {
         XEvent e;
         XNextEvent(display, &e);
@@ -99,6 +112,10 @@ uint32_t ald_poll(void) {
             height = e.xconfigure.height;
         }
         if (e.type == FocusOut) keys = pressed = 0;
+        if (e.type == ButtonPress && e.xbutton.button == Button1) {
+            click_x = e.xbutton.x;
+            click_y = e.xbutton.y;
+        }
         if (e.type == KeyPress || e.type == KeyRelease) {
             uint32_t bit = key_bit(XLookupKeysym(&e.xkey, 0));
             if (e.type == KeyPress) { keys |= bit; pressed |= bit; }
@@ -126,6 +143,18 @@ void ald_resize(int w, int h) {
 }
 int ald_width(void) { return width; }
 int ald_height(void) { return height; }
+int ald_click_x(void) { return click_x; }
+int ald_click_y(void) { return click_y; }
+void ald_test_click(int x, int y) {
+    XEvent e = {0};
+    e.xbutton.type = ButtonPress;
+    e.xbutton.window = window;
+    e.xbutton.button = Button1;
+    e.xbutton.x = x;
+    e.xbutton.y = y;
+    XSendEvent(display, window, False, ButtonPressMask, &e);
+    XSync(display, False);
+}
 uint64_t ald_now_us(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -142,13 +171,14 @@ static void tint(uint32_t c, float light) {
 }
 
 void ald_begin(uint32_t bg, float pitch, float yaw, float span, float center_y) {
-    glViewport(0, 0, width, height);
+    int w = offscreen ? target_w : width, h = offscreen ? target_h : height;
+    glViewport(0, 0, w, h);
     glClearColor(((bg >> 16) & 255) / 255.f, ((bg >> 8) & 255) / 255.f, (bg & 255) / 255.f, 1);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glEnable(GL_DEPTH_TEST);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    float aspect = (float)width / height;
+    float aspect = (float)w / h;
     float half = span * .5f;
     if (aspect < 1.5f) half *= 1.5f / aspect;
     glOrtho(-half * aspect, half * aspect, center_y - half, center_y + half, -2000, 2000);
@@ -156,6 +186,80 @@ void ald_begin(uint32_t bg, float pitch, float yaw, float span, float center_y) 
     glLoadIdentity();
     glRotatef(pitch, 1, 0, 0);
     glRotatef(yaw, 0, 1, 0);
+}
+
+// One context owns both passes. Commands issued before sampling the texture
+// complete in GL order, without a host readback or a cross-context fence.
+bool ald_target(int w, int h) {
+    if (w <= 0 || h <= 0 || w > width || h > height || offscreen) return false;
+    if (!target) {
+        glGenFramebuffers(1, &target);
+        glGenRenderbuffers(1, &depth);
+        glGenTextures(1, &image);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, target);
+    if (w != target_w || h != target_h) {
+        glBindTexture(GL_TEXTURE_2D, image);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, image, 0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glBindRenderbuffer(GL_RENDERBUFFER, depth);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    }
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE || glGetError()) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        target_w = target_h = 0;
+        return false;
+    }
+    target_w = w;
+    target_h = h;
+    offscreen = true;
+    return true;
+}
+
+static void ui_projection(void) {
+    glDisable(GL_DEPTH_TEST);
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrtho(0, width, height, 0, -1, 1);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+}
+
+void ald_composite(int x, int y, uint32_t background) {
+    if (!offscreen) return;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    offscreen = false;
+    ald_begin(background, 0, 0, 1, 0);
+    ui_projection();
+    glEnable(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, image);
+    glColor3f(1, 1, 1);
+    glBegin(GL_QUADS);
+    glTexCoord2i(0,1); glVertex2i(x, y);
+    glTexCoord2i(1,1); glVertex2i(x + target_w, y);
+    glTexCoord2i(1,0); glVertex2i(x + target_w, y + target_h);
+    glTexCoord2i(0,0); glVertex2i(x, y + target_h);
+    glEnd();
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glDisable(GL_TEXTURE_2D);
+}
+
+void ald_rect(int x, int y, int w, int h, uint32_t color) {
+    ui_projection();
+    tint(color, 1);
+    glRecti(x, y, x + w, y + h);
+}
+
+uint32_t ald_rgb(int x, int y) {
+    if (x < 0 || y < 0 || x >= width || y >= height) return 0;
+    uint8_t rgb[4] = {0};
+    glReadPixels(x, height - 1 - y, 1, 1, GL_RGB, GL_UNSIGNED_BYTE, rgb);
+    return (uint32_t)rgb[0] << 16 | (uint32_t)rgb[1] << 8 | rgb[2];
 }
 
 void ald_box(float x, float y, float z, float w, float h, float d, uint32_t color) {

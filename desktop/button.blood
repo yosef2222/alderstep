@@ -1,0 +1,19 @@
+namespace desktop
+
+/// A control in window pixels, with the same action as its keyboard shortcut.
+pub struct Button {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub caption: str,
+    pub action: u32,
+}
+
+pub fn Button.hit(b: Button, x: i32, y: i32) -> bool {
+    x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + 26
+}
+
+pub fn Button.draw(b: Button, active: bool) needs { Window } {
+    Window.rect(b.x, b.y, b.width, 26, if active { 0xffcf81 } else { 0x28505b })
+    Window.text(b.x + 10, b.y + 17, if active { 0x12202c } else { 0xf3ebd9 }, std.bytes.of_str(b.caption))
+}

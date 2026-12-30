@@ -41,3 +41,7 @@ All 15 [Tarnwatch stages](docs/scale.md) passed with matching objective scores. 
 ## Windows probe
 
 The checksum-verified Windows x86-64 Blood 0.0.28 archive passed `blood check` and all 28 VM tests, including the eight replay seeds. `blood build duel.main` failed before native compilation because the compiler could not start `clang.exe`. No Windows C++ workload or Windows SDK was found in the standard installation paths. The current native viewport is Linux GLX only.
+
+## Shared editor viewport
+
+The inspector uses a Blood button control and a single GLX context. A color texture and depth renderbuffer hold the viewport. The same context samples that texture in the UI pass. The bridge reallocates storage after resize and releases all three framebuffer objects on close. No additional toolkit is required. `bash tools/editor.sh` now reads the standalone button color, resizes the window, sends X11 selection and toolbar clicks, reads back the composited viewport and checks all three resulting files. All cases passed. This exercises the local control library. Upstream `pkg/ui` interoperability is unmeasured.

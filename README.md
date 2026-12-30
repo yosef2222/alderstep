@@ -108,7 +108,7 @@ cp examples/arena/hall.scene build/trial.scene
 ./build/alderstep build/edited.scene
 ```
 
-In the inspector use Up/Down to select a node, Tab to select X, Z or velocity X and Left/Right to adjust. Z/Y undo and redo. P plays or pauses the linear preview and period advances one tick. F2 saves the open file atomically. Escape exits without saving pending changes. Try [River Gates](examples/checkpoints/river.scene) with the same tools.
+Click a hierarchy row or use Up/Down to select a node. Use Tab to select X, Z or velocity X and Left/Right to adjust. The toolbar controls play, step, undo, redo and save. Their shortcuts are P, period, Z, Y and F2. Saving atomically replaces the open file. Escape exits without saving pending changes. Try [River Gates](examples/checkpoints/river.scene) with the same tools.
 
 The header is `alderstep 1 TICK`. Rows are `NAME PARENT X Z VX` with unique names, zero-based indices, parents before children and -1 for roots. Coordinates are absolute. The hierarchy groups nodes without inheriting transforms. `scenecli FILE` prints canonical state. Append `set INDEX X Z VX`, `step`, `undo` or `redo` in sequence. Invalid edits exit nonzero without writing partial output. Never redirect into the input file.
 
