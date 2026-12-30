@@ -73,6 +73,10 @@ blood run checkpoints.main > checkpoints.csv
 
 In the viewer, choose one of those files. For the expected results, see [duel](examples/duel/expected.csv) and [checkpoints](examples/checkpoints/expected.csv). Tick 1 starts at zero. Each row covers the distance after its starting point through its endpoint. This convention counts a gate on a shared boundary exactly once.
 
+## Run the browser comparison
+
+On Linux with Blood 0.0.28, LLVM's `wasm-ld` and Chromium on PATH, run `python3 tools/browser.py --check`. Set `BLOOD_WASM_LD` or `CHROMIUM` to an absolute executable path when using a versioned binary. Open `build/web/index.html` offline to repeat the two WebAssembly runs and expand their CSV output. The diagrams still show the independent reference data.
+
 ## Extend the project
 
 - **Engine developers** can start with [the library tests](engine/motion_tests.blood). The core has no platform capabilities or game dependencies.
