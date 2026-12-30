@@ -1,0 +1,120 @@
+namespace netduel
+
+/// TCP carries deterministic input and snapshot frames on loopback. Simulated
+/// delays are in milliseconds, sampled on the next 60 Hz simulation boundary.
+priv fn lag(mode: str, tick: u64, channel: u64) -> u64 {
+    let ms: u64 = if mode == "0" { 0 } else if mode == "120" { 60 }
+        else if mode == "jitter" { (tick * 17 + channel * 31) % 61 }
+        else { 30 }
+    (ms * 60 + 999) / 1000
+}
+
+@derive(Copy)
+priv struct Packet {
+    due: u64,
+    right: bool,
+    seq: u64,
+    bits: u8,
+}
+
+priv fn queue(mut packets: Vec<Packet>, bytes: [u8], tick: u64, right: bool, mode: str) -> bool {
+    if bytes.len != 3 || bytes[0].to_u64() != tick || bytes[2] != 0 { return false }
+    if mode == "loss" && tick % 13 == 0 { return true }
+    let delay = lag(mode, tick, if right { 1u64 } else { 0u64 })
+    packets.push(Packet { due: tick + delay, right, seq: tick, bits: bytes[1] })
+    true
+}
+
+priv fn server(mode: str) -> u8 needs { std.sys.Net, std.sys.Stdio } fails { std.sys.IoError } {
+    let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
+    defer std.sys.Net.close_quiet(move listener)
+    let port = std.sys.Net.local_port(listener)?
+    std.sys.Stdio.write_out("$port\n")?
+    let a = std.sys.Net.accept(listener)?
+    defer std.sys.Net.close_quiet(move a)
+    std.sys.Net.send(a, [0u8])?
+    let b = std.sys.Net.accept(listener)?
+    defer std.sys.Net.close_quiet(move b)
+    std.sys.Net.send(b, [1u8])?
+    let s = Server {}
+    let packets: Vec<Packet> = []
+    let snapshots: Vec<Vec<u8>> = []
+    for tick in 1..=128u64 {
+        let l = receive(a, 3)?
+        let r = receive(b, 3)?
+        if !queue(mut packets, l, tick, false, mode) || !queue(mut packets, r, tick, true, mode) { return 2 }
+        begin_tick(mut s)
+        let i: u64 = 0
+        while i < packets.len() {
+            if packets[i].due > tick { i += 1 } else {
+                let .Some(p) = packets.try_remove(i) else { return 3 }
+                if !submit(mut s, p.right, p.seq, p.bits, 0) { return 4 }
+            }
+        }
+        snapshots.push(encode(s.world))
+        if snapshots.len() > 5 { let _ = snapshots.try_remove(0) }
+        // The last eight inputs are idle. Flush a final authoritative snapshot.
+        let delay = if tick == 128 { 0u64 } else { lag(mode, tick, 2) }
+        let missing = delay >= snapshots.len() || (mode == "loss" && tick % 11 == 0)
+        let index = if missing { 0u64 } else { snapshots.len() - delay - 1 }
+        let empty = Vec.filled<u8>(17, 0)
+        if missing {
+            std.sys.Net.send(a, empty)?
+            std.sys.Net.send(b, empty)?
+        } else {
+            std.sys.Net.send(a, snapshots[index])?
+            std.sys.Net.send(b, snapshots[index])?
+        }
+    }
+    std.sys.Stdio.write_out("${encode(s.world)}\n")?
+    0
+}
+
+priv fn recorded(tick: u64, right: bool) -> u8 {
+    if right {
+        if tick == 13 { return 8 }
+        if tick == 40 { return 4 }
+        if tick >= 80 && tick <= 84 { return 1 }
+    } else {
+        if tick == 1 || tick == 94 { return 4 }
+        if tick >= 66 && tick <= 71 { return 2 }
+    }
+    0
+}
+
+priv fn client(port: u16) -> u8 needs { std.sys.Net, std.sys.Stdio } fails { std.sys.IoError } {
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None)?
+    defer std.sys.Net.close_quiet(move fd)
+    let role = receive(fd, 1)?
+    if role.len() != 1 { return 5 }
+    let right = role[0] == 1
+    let replica = Replica {}
+    for tick in 1..=128u64 {
+        let bits = recorded(tick, right)
+        local_input(mut replica, right, bits)
+        std.sys.Net.send(fd, [tick.to_u8(), bits, 0u8])?
+        let bytes = receive(fd, 17)?
+        if bytes.len() != 17 { return 6 }
+        let snapshot = arena.Bout { tick: bytes[0].to_u64(),
+            left: decode_fighter(bytes, 1), right: decode_fighter(bytes, 9) }
+        let _ = reconcile(mut replica, right, snapshot)
+    }
+    if replica.confirmed != 128 { return 7 }
+    std.sys.Stdio.write_out("${encode(replica.world)}\n${replica.corrections}\n")?
+    0
+}
+
+pub fn main() -> u8 needs { std.sys.Net, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let mode = std.sys.Env.arg(0).unwrap_or("")
+    let arg = std.sys.Env.arg(1).unwrap_or("")
+    if mode == "serve" {
+        if arg == "0" || arg == "60" || arg == "120" || arg == "jitter" || arg == "loss" {
+            return server(arg)?
+        }
+    } else if mode == "client" {
+        let port = std.num.parse_u64(arg) ?? 0
+        if port > 0 && port <= 65535 { return client(port.to_u16())? }
+    }
+    std.sys.Stdio.eprintln("Use serve [0|60|120|jitter|loss] or client PORT")
+    1
+}

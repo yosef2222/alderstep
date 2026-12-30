@@ -23,3 +23,9 @@ Local verification uses `blood check`, `blood test --engine vm`, `blood test --e
 ## Linux desktop
 
 `bash tools/desktop.sh` built the interactive client and passed the GLX smoke check under Xvfb with Mesa software rendering. A first run on a resetting virtual display failed on window creation. Keeping the X server alive with `-noreset` allowed repeated close and reopen cycles. The test resizes each window, reads a near triangle in front of a later far triangle, checks pixels from both scenes, verifies a hit and finishes all four gates. It exercises X11 close events. The interactive frame was also inspected at 1080 by 680. Input tests use mapped flags. Physical keyboard, hardware GPU, Windows, macOS and the separate Blood UI package remain unverified. The frame readout is elapsed wall time, not a performance benchmark.
+
+## Network replay
+
+`python3 tools/network.py` passed five three-process runs of 128 ticks. Both clients agreed with the server on every final snapshot. The 0, 60 and 120 ms round-trip inputs and jitter ended at 75 health each. Loss omitted every thirteenth input and every eleventh return snapshot. Omitting the tick 13 parry left the defender at 50 health. The virtual one-way delay rounds up to the next tick. The last eight inputs are idle and the last snapshot is flushed immediately.
+
+The workspace passed 22 tests. Cases include reversing a hit when a guard arrives late, rejecting duplicate, stale and impossible commands, and checking prediction correction and remote interpolation. `ldd build/netduel` showed only libc and the Linux loader. The demonstration uses blocking local sockets, fixed replay length and a compact replay-specific packet. Continuous interactive play and real impaired links remain open.

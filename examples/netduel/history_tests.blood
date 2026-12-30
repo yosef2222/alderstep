@@ -1,0 +1,42 @@
+namespace netduel
+
+test "late parry rewinds both fighters and reverses the unguarded hit" {
+    let s = Server {}
+    begin_tick(mut s)
+    assert submit(mut s, false, 1, 4, 0)
+    for _ in 0..13u64 { begin_tick(mut s) }
+    assert s.world.right.health == 75
+    assert submit(mut s, true, 13, 8, 0)
+    assert s.world.right.health == 100 && s.world.left.stun == 17
+    assert !submit(mut s, true, 13, 0, 0)
+    assert s.world.left.stun == 17
+}
+
+test "server rejects claims, invalid directions, reserved flags and stale or future ticks" {
+    let s = Server {}
+    for _ in 0..33u64 { begin_tick(mut s) }
+    assert s.history.len() == 16
+    assert !submit(mut s, true, 33, 0, 99)
+    assert !submit(mut s, true, 33, 3, 0)
+    assert !submit(mut s, true, 33, 32, 0)
+    assert !submit(mut s, true, 17, 0, 0)
+    assert !submit(mut s, true, 34, 0, 0)
+    assert submit(mut s, true, 18, 1, 0)
+    assert submit(mut s, true, 33, 1, 0)
+    assert s.world.right.x == 66 && s.world.left.health == 100
+}
+
+test "prediction reconciles and smooths the remote position without editing simulation" {
+    let c = Replica {}
+    local_input(mut c, false, 1)
+    local_input(mut c, false, 1)
+    assert c.world.left.x == -66
+    let w = arena.Bout {}
+    w.step(intent(0), intent(1))
+    assert reconcile(mut c, false, w)
+    assert c.world.left.x == -69 && c.world.right.x == 69
+    assert !reconcile(mut c, false, w)
+    w.step(intent(1), intent(1))
+    assert reconcile(mut c, false, w)
+    assert c.visual_x == 67 && c.world.right.x == 66
+}

@@ -43,3 +43,5 @@ jobs:
           blood test --engine native
       - name: Test Blood and compare both native programs to their expected traces
         run: python3 tools/check.py --native
+      - name: Check two-client reconciliation over loopback
+        run: python3 tools/network.py

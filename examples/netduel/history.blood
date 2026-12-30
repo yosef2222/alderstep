@@ -1,0 +1,90 @@
+namespace netduel
+
+/// One sequence number per tick per connection. A slot contains the complete
+/// pre-tick state and both players' inputs, including guard transitions.
+priv struct Frame {
+    before: arena.Bout,
+    left: Option<u8> = .None,
+    right: Option<u8> = .None,
+}
+
+priv struct Server {
+    world: arena.Bout = arena.Bout {},
+    history: Vec<Frame> = [],
+}
+
+priv fn intent(bits: u8) -> arena.Input {
+    arena.Input { toward: bits & 1 != 0, away: bits & 2 != 0,
+        strike: bits & 4 != 0, guard: bits & 8 != 0 }
+}
+
+priv fn begin_tick(mut server: Server) {
+    if server.history.len() == 16 { let _ = server.history.try_remove(0) }
+    server.history.push(Frame { before: server.world.clone() })
+    server.world.step(arena.Input {}, arena.Input {})
+}
+
+/// Rewind only within the retained window. An input may arrive out of order,
+/// but an already accepted sequence can never be replaced.
+priv fn submit(mut server: Server, right: bool, seq: u64, bits: u8, damage: u8) -> bool {
+    if damage != 0 || bits > 15 || bits & 3 == 3 || seq == 0 || seq > server.world.tick { return false }
+    let age = server.world.tick - seq
+    if age >= server.history.len() { return false }
+    let index = server.history.len() - 1 - age
+    if right {
+        if server.history[index].right.is_some() { return false }
+        server.history[index].right = .Some(bits)
+    } else {
+        if server.history[index].left.is_some() { return false }
+        server.history[index].left = .Some(bits)
+    }
+    server.world = server.history[index].before.clone()
+    for i in index..server.history.len() {
+        server.history[i].before = server.world.clone()
+        let l = server.history[i].left.unwrap_or(0)
+        let r = server.history[i].right.unwrap_or(0)
+        server.world.step(intent(l), intent(r))
+    }
+    true
+}
+
+/// Local input is predicted immediately. A fresh snapshot replaces that tick,
+/// then the client reapplies only the unacknowledged local commands.
+priv struct Replica {
+    world: arena.Bout = arena.Bout {},
+    confirmed: u64 = 0,
+    pending: Vec<u8> = [],
+    visual_x: i64 = 0,
+    last_x: i64 = 0,
+    corrections: u64 = 0,
+}
+
+priv fn predict(mut world: arena.Bout, right: bool, bits: u8) {
+    if right { world.step(arena.Input {}, intent(bits)) }
+    else { world.step(intent(bits), arena.Input {}) }
+}
+
+priv fn local_input(mut client: Replica, right: bool, bits: u8) {
+    if client.pending.len() == 16 { let _ = client.pending.try_remove(0) }
+    client.pending.push(bits)
+    predict(mut client.world, right, bits)
+}
+
+priv fn reconcile(mut client: Replica, right: bool, snapshot: arena.Bout) -> bool {
+    if snapshot.tick <= client.confirmed || snapshot.tick > client.world.tick { return false }
+    let outstanding = client.world.tick - snapshot.tick
+    if outstanding > client.pending.len() { return false }
+    let remote_x = if right { snapshot.left.x } else { snapshot.right.x }
+    client.visual_x = if client.confirmed == 0 { remote_x } else { (client.last_x + remote_x) / 2 }
+    client.last_x = remote_x
+    client.confirmed = snapshot.tick
+    let corrected = snapshot.clone()
+    for i in (client.pending.len() - outstanding)..client.pending.len() {
+        predict(mut corrected, right, client.pending[i])
+    }
+    if corrected.left != client.world.left || corrected.right != client.world.right {
+        client.corrections += 1
+    }
+    client.world = move corrected
+    true
+}

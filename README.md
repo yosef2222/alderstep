@@ -90,6 +90,12 @@ The Blood client owns input mapping, scenes, camera and the fixed clock. [The C 
 
 On Linux with Blood 0.0.28, LLVM's `wasm-ld` and Chromium on PATH, run `python3 tools/browser.py --check`. Set `BLOOD_WASM_LD` or `CHROMIUM` to an absolute executable path when using a versioned binary. Open `build/web/index.html` offline to repeat the two WebAssembly runs and expand their CSV output. The diagrams still show the independent reference data.
 
+## Replay a network duel
+
+`python3 tools/network.py` starts a headless Blood server and two client processes on localhost for each of five recorded exchanges. The server assigns roles by connection, accepts input rather than damage, holds 16 ticks of history and replays both players together when late input arrives. Clients predict their own commands, reconcile snapshots and compute an interpolated remote position. The harness compares final fighter state.
+
+The TCP exchange uses a deterministic simulation clock. The 0, 60 and 120 ms round-trip settings, jitter and lost messages are modeled at 60 Hz. This tests rollback and convergence. It does not measure internet latency or provide an authenticated multiplayer service.
+
 ## Extend the project
 
 - **Engine developers** can start with [the library tests](engine/motion_tests.blood). The core has no platform capabilities or game dependencies.
