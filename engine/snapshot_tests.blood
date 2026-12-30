@@ -1,0 +1,43 @@
+namespace alderstep
+
+priv fn replay_tick(mut m: Motion, seed: u64) fails { std.NotFound } {
+    let commands = Commands.new()
+    let input = input_word(seed, m.tick())
+    let actors: Vec<Entity> = []
+    m.visit(|e: Entity, _x: i64, _v: i64| -> () { actors.push(e) })
+    let chosen = actors[input % actors.len()]
+    m.set_velocity(chosen, (input % 31).to_i64() - 15)?
+    if m.tick() % 8 == 7 { commands.remove(chosen) }
+    if m.tick() % 8 == 0 { commands.spawn(m.tick().to_i64(), -2) }
+    let _ = m.advance(mut commands)
+}
+
+test "restore at tick 120 and replay to 240 with a free slot at the boundary" (seed: u64) {
+    let live = Motion.new()
+    for i in 0..5u64 { let _ = live.add(i.to_i64(), 1) }
+    while live.tick() < 120 { replay_tick(mut live, seed)? }
+    let saved = live.snapshot()
+    let before = live.canonical()
+    let history: Vec<Vec<StateRow>> = []
+    while live.tick() < 240 {
+        replay_tick(mut live, seed)?
+        history.push(live.canonical())
+    }
+    let replay = saved.restore()
+    assert replay.tick() == 120 && replay.canonical() == before
+    for expected in history {
+        replay_tick(mut replay, seed)?
+        assert replay.canonical() == expected
+    }
+    assert replay.tick() == 240 && replay.canonical() == live.canonical()
+    assert saved.restore().canonical() == before
+}
+
+test "different input seeds diverge from the same boundary" {
+    let a = Motion.new()
+    let _ = a.add(1, 0)
+    let b = a.snapshot().restore()
+    replay_tick(mut a, 11)?
+    replay_tick(mut b, 42)?
+    assert a.canonical() != b.canonical()
+}

@@ -21,13 +21,22 @@ The [motion table](engine/motion.blood) supports creation, removal and safe slot
 
 On Linux x86-64 (Kali 2025.4 under WSL2), `python3 tools/check.py --native` passed seven tests on the starter and ten after the entity changes. Both compiled programs matched their eight-tick CSV traces on both runs. These checks used Blood 0.0.28, Clang 19.1.7 and Python 3.13.9.
 
-The next step is to defer structural edits during simulation ticks. A complete ECS, graphics, editor, WebAssembly builds and network play are future work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
+See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 
 ## Entity lifetime
 
 `Motion.add(position, velocity)` returns an `Entity` scoped to that table. Keep the handle with its original table. Separate tables can issue identical handles. Use `position(entity)?`, `set_velocity(entity, velocity)?` and `remove(entity)?` on the table. All three fail with `std.NotFound` after removal, even when a new entity has reused the slot.
 
 The position column uses Blood's [SlotMap](https://github.com/anomalyco/blood/blob/v0.0.28/std/slot_map.blood). Each key combines a 32-bit slot index with a 32-bit generation. Removing an entity moves the last position and velocity into the gap and updates the moved entity's slot. Row order can change. If the generation wraps to zero, the slot is permanently retired.
+
+## Simulation ticks
+
+1. Apply input to live entities. `input_word(seed, motion.tick())` yields repeatable input for a given tick.
+2. Read rows with `motion.visit` and enqueue structural changes on a separate `Commands` for that table.
+3. Call `motion.advance(mut commands)`. Every current row moves once. The queue drains in submission order, reporting created handles, removals and stale requests. New rows start moving next tick. Use `step()` alone when there are no edits.
+4. Take a `motion.snapshot()` at the boundary. Call `snapshot.restore()` to create an independent table with the same clock, live handles, free slots and generations. Keep game state and the input seed alongside the snapshot. Discard handles issued in an abandoned future.
+
+The [replay test](engine/snapshot_tests.blood) compares canonical integer rows sorted by entity key after every replayed tick. Snapshots are in-memory copies. They do not define a file format.
 
 ## Inspect without Blood
 

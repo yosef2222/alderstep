@@ -1,0 +1,38 @@
+namespace alderstep
+
+/// Capture only at a tick boundary after the external command queue is drained.
+/// A deep copy preserves the free list, generations and dense traversal order.
+pub struct Snapshot {
+    priv motion: Motion,
+}
+
+pub fn Motion.snapshot(m: Motion) -> Snapshot {
+    Snapshot { motion: m.clone() }
+}
+
+/// Handles from the discarded future must be discarded with that timeline.
+pub fn Snapshot.restore(s: Snapshot) -> Motion {
+    s.motion.clone()
+}
+
+@derive(Copy, Eq)
+pub struct StateRow {
+    pub id: u64,
+    pub position: i64,
+    pub velocity: i64,
+}
+
+/// Compare the tick and these rows. Never compare addresses or allocation order.
+pub fn Motion.canonical(m: Motion) -> Vec<StateRow> {
+    let rows: Vec<StateRow> = []
+    m.visit(|entity: Entity, position: i64, velocity: i64| -> () {
+        rows.push(StateRow { id: entity.key.raw(), position, velocity })
+    })
+    rows.sort_by_key(|row: StateRow| -> u64 { row.id })
+    rows
+}
+
+/// Reproduce the input word for a tick without replaying earlier random draws.
+pub fn input_word(seed: u64, tick: u64) -> u64 {
+    std.rand.splitmix_word(seed, tick)
+}

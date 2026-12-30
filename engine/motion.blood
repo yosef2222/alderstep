@@ -11,6 +11,7 @@ pub struct Entity {
 pub struct Motion {
     priv positions: std.SlotMap<i64>,
     priv velocities: Vec<i64>,
+    priv ticks: u64 = 0,
 }
 
 pub fn Motion.new() -> Motion {
@@ -19,6 +20,19 @@ pub fn Motion.new() -> Motion {
 
 pub fn Motion.len(m: Motion) -> u64 {
     m.positions.len()
+}
+
+pub fn Motion.tick(m: Motion) -> u64 {
+    m.ticks
+}
+
+/// Read a stable set of rows. A visitor can queue edits in a separate Commands.
+pub fn Motion.visit(m: Motion, f: |Entity, i64, i64| -> ()) {
+    let keys = m.positions.keys_view()
+    let positions = m.positions.values_view()
+    for row in 0..m.len() {
+        f(Entity { key: keys[row] }, positions[row], m.velocities[row])
+    }
 }
 
 /// Distance is measured in world units per simulation tick.
@@ -57,6 +71,7 @@ pub fn Motion.step(mut m: Motion) {
     for row in 0..positions.len {
         positions[row] += m.velocities[row]
     }
+    m.ticks += 1
 }
 
 /// A marker belongs to the tick that arrives there. Excluding the departure

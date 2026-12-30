@@ -1,0 +1,50 @@
+namespace alderstep
+
+@derive(Copy)
+priv enum Edit {
+    Spawn { position: i64, velocity: i64 },
+    Remove(Entity),
+}
+
+/// Structural changes belong to one table and one tick.
+pub struct Commands {
+    priv edits: Vec<Edit>,
+}
+
+pub fn Commands.new() -> Commands {
+    Commands { edits: [] }
+}
+
+pub fn Commands.spawn(mut c: Commands, position: i64, velocity: i64) {
+    c.edits.push(.Spawn { position, velocity })
+}
+
+pub fn Commands.remove(mut c: Commands, entity: Entity) {
+    c.edits.push(.Remove(entity))
+}
+
+pub struct Changes {
+    pub spawned: Vec<Entity>,
+    pub removed: u64 = 0,
+    pub stale: u64 = 0,
+}
+
+/// Apply velocity inputs before calling advance. All existing entities move
+/// once. Then commit structural edits in submission order and empty the queue.
+pub fn Motion.advance(mut m: Motion, mut commands: Commands) -> Changes {
+    m.step()
+    let result = Changes { spawned: [] }
+    for edit in commands.edits {
+        match edit {
+            .Spawn { position, velocity } => result.spawned.push(m.add(position, velocity))
+            .Remove(entity) => {
+                try {
+                    m.remove(entity)?
+                    result.removed += 1
+                } catch { std.NotFound {} => { result.stale += 1 } }
+            }
+        }
+    }
+    commands.edits.clear()
+    result
+}
