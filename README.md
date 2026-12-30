@@ -1,6 +1,6 @@
 # Alderstep
 
-**A general-purpose game engine experiment in [Blood](https://github.com/anomalyco/blood).** One small motion library, two independent sets of game rules, and a way to check both without opening a window.
+**A general-purpose game engine experiment in [Blood](https://github.com/anomalyco/blood).** This development branch includes a headless simulation, two portable trace programs, Linux desktop games, a scene editor and local network demonstrations.
 
 [Design and milestones](Alderstep-Prompt.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
@@ -19,7 +19,7 @@ Open [the trace viewer](docs/trace-viewer.html) in a browser after downloading t
 
 The [motion table](engine/motion.blood) supports creation, removal and safe slot reuse. The headless examples share motion and point-crossing queries. Their scoring rules live in the games.
 
-On Linux x86-64 (Kali 2025.4 under WSL2), `python3 tools/check.py --native` passed seven tests on the starter and ten after the entity changes. Both compiled programs matched their eight-tick CSV traces on both runs. These checks used Blood 0.0.28, Clang 19.1.7 and Python 3.13.9.
+The development workspace passes 30 tests on Linux x86-64 under WSL2 and 30 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
 
 See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 
@@ -73,6 +73,8 @@ blood run checkpoints.main > checkpoints.csv
 
 In the viewer, choose one of those files. For the expected results, see [duel](examples/duel/expected.csv) and [checkpoints](examples/checkpoints/expected.csv). Tick 1 starts at zero. Each row covers the distance after its starting point through its endpoint. This convention counts a gate on a shared boundary exactly once.
 
+For the full local integration suite run `bash tools/verify.sh` after installing the Linux desktop and browser dependencies below. It runs software rendering on virtual displays and leaves the larger scale probe separate.
+
 ## Play the Linux prototype
 
 The optional [desktop package](desktop/) uses X11, GLX and compatibility OpenGL. Install the X11 and GL development headers, Xvfb, xauth, fixed X fonts and Mesa software rendering support. On Debian these are `libx11-dev libgl-dev xvfb xauth xfonts-base libgl1-mesa-dri`. Run the following from the root with a working X display for the interactive client.
@@ -89,6 +91,12 @@ The Blood client owns input mapping, scenes, camera and the fixed clock. [The C 
 ## Run the browser comparison
 
 On Linux with Blood 0.0.28, LLVM's `wasm-ld` and Chromium on PATH, run `python3 tools/browser.py --check`. Set `BLOOD_WASM_LD` or `CHROMIUM` to an absolute executable path when using a versioned binary. Open `build/web/index.html` offline to repeat the two WebAssembly runs and expand their CSV output. The diagrams still show the independent reference data.
+
+## Run a live local duel
+
+On Linux with the desktop dependencies and an X display, run `python3 tools/live.py`. The launcher starts a dedicated host and two windows. The focused window receives A/D, Space and Shift. Switch focus to control the other player. Escape leaves the match. The host listens only on IPv4 loopback, pairs the first two participants by source address and sends snapshots at a target of 60 Hz. The lobby expires after 30 seconds. Once play starts the host ends the match after five seconds without input from either player.
+
+The local UDP demo has no authentication or internet matchmaking. For a reproducible test run `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24 -noreset' python3 tools/live.py --check`. The test expects one hit from each player and checks both clients against the server.
 
 ## Replay a network duel
 

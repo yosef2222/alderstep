@@ -2,6 +2,8 @@ namespace play
 
 pub struct Session {
     pub bout: arena.Bout = arena.Bout {},
+    pub online: bool = false,
+    pub right: bool = false,
     pub course: bool = false,
     pub x: i64 = -320,
     pub z: i64 = 0,

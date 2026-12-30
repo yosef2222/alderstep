@@ -1,4 +1,4 @@
-namespace netduel
+namespace relay
 
 test "late parry rewinds both fighters and reverses the unguarded hit" {
     let s = Server {}

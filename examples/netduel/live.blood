@@ -1,0 +1,61 @@
+namespace netduel.live
+
+/// The real-time server is loopback-only. A missing participant cannot stall
+/// the simulation. Stop after a bounded lobby or five seconds without input.
+pub fn main() -> u8 needs { std.sys.Net, std.sys.Stdio, std.sys.Clock, std.sys.Env }
+    fails { std.sys.IoError } {
+    let smoke = std.sys.Env.arg(0).unwrap_or("") == "--smoke"
+    let fd = std.sys.Net.socket(.V4, .Datagram)?
+    defer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.bind(fd, std.sys.SocketAddr.localhost(0))?
+    std.sys.Net.set_nonblocking(fd, true)?
+    std.sys.Stdio.write_out("${std.sys.Net.local_port(fd)?}\n")?
+    let peers: Vec<std.sys.SocketAddr> = []
+    let start = std.sys.Clock.now()
+    let seen: [u64; 2] = [start, start]
+    let next = start
+    let s = relay.Server {}
+    let quit = false
+    while !quit {
+        let now = std.sys.Clock.now()
+        if now < next {
+            std.sys.Clock.sleep(std.time.nanos(next - now))
+            continue
+        }
+        if now - next > 150000000 { next = now }
+        next += 16666667
+        if peers.len() == 2 { relay.begin_tick(mut s) }
+        for _ in 0..64u64 {
+            let .Some(packet) = relay.poll(fd)? else { break }
+            if packet.data.len() == 1 && packet.data[0] == relay.JOIN {
+                if peers.len() < 2 && !peers.contains(packet.peer) {
+                    peers.push(packet.peer)
+                    if peers.len() == 2 { seen = [now, now] }
+                }
+                continue
+            }
+            if peers.len() != 2 || !peers.contains(packet.peer) { continue }
+            if packet.data.len() == 1 && packet.data[0] == relay.LEAVE {
+                quit = true
+                break
+            }
+            let right = peers[1] == packet.peer
+            if relay.accept_input(mut s, right, packet.data) {
+                seen[if right { 1u64 } else { 0u64 }] = now
+            }
+        }
+        if peers.len() < 2 {
+            if now - start > 30000000000 { return 2 }
+            continue
+        }
+        if now - seen[0] > 5000000000 || now - seen[1] > 5000000000 { quit = true }
+        if smoke && s.world.tick >= 145 { quit = true }
+        for i in 0..2u64 {
+            let bytes = relay.state_packet(s.world, i == 1)
+            let _ = std.sys.Net.send_to(fd, peers[i], bytes)?
+            if quit { let _ = std.sys.Net.send_to(fd, peers[i], [relay.LEAVE])? }
+        }
+    }
+    std.sys.Stdio.write_out("${s.world.tick} ${s.world.left.health} ${s.world.right.health}\n")?
+    0
+}

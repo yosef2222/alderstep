@@ -45,3 +45,7 @@ The checksum-verified Windows x86-64 Blood 0.0.28 archive passed `blood check` a
 ## Shared editor viewport
 
 The inspector uses a Blood button control and a single GLX context. A color texture and depth renderbuffer hold the viewport. The same context samples that texture in the UI pass. The bridge reallocates storage after resize and releases all three framebuffer objects on close. No additional toolkit is required. `bash tools/editor.sh` now reads the standalone button color, resizes the window, sends X11 selection and toolbar clicks, reads back the composited viewport and checks all three resulting files. All cases passed. This exercises the local control library. Upstream `pkg/ui` interoperability is unmeasured.
+
+## Live loopback duel
+
+`tools/live.py --check` under Xvfb started a headless UDP host and two GLX clients. Both reported the same final tick (145) and health (75 each) as the host. The server uses a monotonic clock, a 16-tick history and nonblocking input. The live packet uses 64-bit sequence numbers. A new snapshot can resynchronize a client after a missed update. The fixed TCP replay and live clients share the [relay](examples/relay/) code. The simulated impairment matrix passed again. `ldd build/host` showed libc and the Linux loader only. Live input, interpolation and prediction are scoped to localhost. Physical two-player input and public networking remain unverified.

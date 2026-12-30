@@ -1,0 +1,28 @@
+namespace relay
+
+test "live packets preserve long sequences and reject forged damage and stale input" {
+    let s = Server {}
+    for _ in 0..300u64 { begin_tick(mut s) }
+    let bytes = input_packet(300, 1)
+    assert accept_input(mut s, false, bytes)
+    assert !accept_input(mut s, false, bytes)
+    bytes.push(25)
+    assert !accept_input(mut s, true, bytes)
+    let snapshot = state_packet(s.world, true)
+    let restored = state(snapshot).get()?
+    assert restored.tick == 300 && restored.left.x == -69
+    assert restored.right == s.world.right
+    assert state([1, 2, 3]).is_none()
+    snapshot[11] = 220
+    assert state(snapshot).is_none()
+}
+
+test "live prediction can resync after a dropped snapshot and ignores late state" {
+    let c = Replica {}
+    local_input(mut c, false, 1)
+    assert sync(mut c, false, arena.Bout { tick: 20 })
+    assert c.pending.len() == 0 && c.confirmed == 20
+    assert !sync(mut c, false, arena.Bout { tick: 18 })
+    local_input(mut c, false, 1)
+    assert c.world.tick == 21 && c.world.left.x == -69
+}

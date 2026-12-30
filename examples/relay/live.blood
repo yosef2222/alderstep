@@ -1,0 +1,69 @@
+namespace relay
+
+/// One loopback participant per source address. One-byte join and leave
+/// messages are disjoint from nine-byte inputs and 25-byte state snapshots.
+pub const JOIN: u8 = 65
+pub const LEAVE: u8 = 66
+
+pub struct Datagram {
+    pub peer: std.sys.SocketAddr,
+    pub data: Vec<u8>,
+}
+
+pub fn poll(fd: std.os.Fd) -> Option<Datagram> needs { std.sys.Net } fails { std.sys.IoError } {
+    let b = std.bytes.Bytes.new()
+    let received = std.sys.Net.recv_from(fd, mut b, 64) catch {
+        std.sys.IoError { kind: .WouldBlock, .. } => { return .None }
+        _ => ?
+    }
+    .Some(Datagram { peer: received.addr, data: b.into_vec() })
+}
+
+pub fn input_packet(seq: u64, bits: u8) -> Vec<u8> {
+    let bytes: Vec<u8> = []
+    bytes.push_u64_be(seq)
+    bytes.push(bits)
+    bytes
+}
+
+priv fn sequence(bytes: [u8]) -> u64 {
+    let n: u64 = 0
+    for i in 0..8u64 { n = (n << 8) | bytes[i].to_u64() }
+    n
+}
+
+pub fn accept_input(mut s: Server, right: bool, bytes: [u8]) -> bool {
+    if bytes.len != 9 { return false }
+    submit(mut s, right, sequence(bytes), bytes[8], 0)
+}
+
+pub fn state_packet(b: arena.Bout, right: bool) -> Vec<u8> {
+    let bytes = input_packet(b.tick, if right { 1u8 } else { 0u8 })
+    encode_fighter(mut bytes, b.left)
+    encode_fighter(mut bytes, b.right)
+    bytes
+}
+
+priv fn valid_player(f: arena.Fighter) -> bool {
+    f.x >= -320 && f.x <= 320 && f.health <= 100 && f.stamina <= 100 &&
+        f.swing <= 32 && f.stun <= 18 && f.guarding <= 100
+}
+
+pub fn state(bytes: [u8]) -> Option<arena.Bout> {
+    if bytes.len != 25 || bytes[8] > 1 || bytes[16] > 1 || bytes[24] > 1 { return .None }
+    let left = decode_fighter(bytes, 9)
+    let right = decode_fighter(bytes, 17)
+    let tick = sequence(bytes)
+    if !valid_player(left) || !valid_player(right) || tick >= std.u64.MAX - 1 { return .None }
+    .Some(arena.Bout { tick, left, right })
+}
+
+/// A lost return packet may leave a client behind the authoritative clock.
+pub fn sync(mut c: Replica, right: bool, b: arena.Bout) -> bool {
+    if b.tick <= c.confirmed { return false }
+    if b.tick > c.world.tick {
+        c.world = b.clone()
+        c.pending.clear()
+    }
+    reconcile(mut c, right, b)
+}

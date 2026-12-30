@@ -4,6 +4,6 @@ Workspace {
         "engine", "examples/duel", "examples/checkpoints", "examples/arena",
         "desktop", "examples/play", "examples/netduel",
         "editor", "tools/scene", "studio", "examples/siege", "examples/scale", "examples/field",
-        "tools/measure"
+        "tools/measure", "examples/relay"
     ]
 }

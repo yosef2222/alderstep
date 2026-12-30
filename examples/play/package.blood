@@ -1,11 +1,12 @@
 Package {
     name: "play"
     entry: "play.main"
-    caps: [.Fs, .Env]
+    caps: [.Fs, .Env, .Net, .Stdio]
     deps: [
         Dep { name: "desktop", caps: [], allow_ffi: true }
         Dep { name: "arena", caps: [] }
         Dep { name: "alderstep", caps: [] }
         Dep { name: "editor", caps: [.Fs] }
+        Dep { name: "relay", caps: [.Net] }
     ]
 }

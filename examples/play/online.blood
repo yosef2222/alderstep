@@ -1,0 +1,95 @@
+namespace play.online
+
+priv fn input(keys: u32, right: bool) -> u8 {
+    let bits: u8 = 0
+    let l = keys & desktop.LEFT != 0
+    let r = keys & desktop.RIGHT != 0
+    if l != r { bits = if l == right { 1 } else { 2 } }
+    if keys & desktop.ACTION != 0 { bits = bits | 4 }
+    if keys & desktop.GUARD != 0 { bits = bits | 8 }
+    bits
+}
+
+priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, smoke: bool) -> u8
+    needs { desktop.Window, std.sys.Net, std.sys.Stdio } fails { std.sys.IoError } {
+    let session = play.Session.new()
+    session.online = true
+    let replica = relay.Replica {}
+    let last = desktop.Window.now_us()
+    let received = last
+    let sent: u64 = 0
+    let pending: u32 = 0
+    let frame = last
+    let leave = false
+    while !leave {
+        let now = desktop.Window.now_us()
+        let keys = desktop.Window.poll()
+        if keys & desktop.QUIT != 0 {
+            let _ = std.sys.Net.send_to(fd, host, [relay.LEAVE])?
+            break
+        }
+        pending = pending | (keys & desktop.ACTION)
+        let updated = false
+        for _ in 0..32u64 {
+            let .Some(packet) = relay.poll(fd)? else { break }
+            if packet.peer != host { continue }
+            if packet.data.len() == 1 && packet.data[0] == relay.LEAVE {
+                leave = true
+                break
+            }
+            let .Some(b) = relay.state(packet.data) else { continue }
+            let right = packet.data[8] == 1
+            if relay.sync(mut replica, right, b) {
+                received = now
+                session.right = right
+                updated = true
+            }
+        }
+        if leave { break }
+        if replica.confirmed == 0 {
+            if now - last > 30000000 { return 3 }
+            if sent == 0 || now - sent >= 100000 {
+                let _ = std.sys.Net.send_to(fd, host, [relay.JOIN])?
+                sent = now
+                desktop.Window.begin(0x12202c, 0.0, 0.0, 1.0, 0.0)
+                desktop.Window.text(28, 48, 0xffcf81, "ASH HALL    /    Waiting for a second player     Esc  leave")
+                desktop.Window.present()
+            }
+        } else if now - received > 5000000 { return 4 }
+        if updated {
+            let seq = replica.confirmed + 1
+            let bits = input(keys | pending, session.right)
+            pending = 0
+            if smoke {
+                let start: u64 = if session.right { 62 } else { 10 }
+                bits = if seq >= start && seq < start + 16 { 4 } else { 0 }
+            }
+            let _ = std.sys.Net.send_to(fd, host, relay.input_packet(seq, bits))?
+            relay.local_input(mut replica, session.right, bits)
+            session.bout = replica.world.clone()
+            if session.right { session.bout.left.x = replica.visual_x }
+            else { session.bout.right.x = replica.visual_x }
+            play.draw(session, now - frame)
+            desktop.Window.present()
+            frame = now
+        }
+        desktop.Window.wait_us(1000)
+    }
+    std.sys.Stdio.write_out("${replica.confirmed} ${replica.world.left.health} ${replica.world.right.health}\n")?
+    0
+}
+
+pub fn main() -> u8 needs { std.sys.Net, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let port = std.num.parse_u64(std.sys.Env.arg(0).unwrap_or("")) ?? 0
+    if port == 0 || port > 65535 { return 1 }
+    let smoke = std.sys.Env.arg(1).unwrap_or("") == "--smoke"
+    let fd = std.sys.Net.socket(.V4, .Datagram)?
+    defer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.bind(fd, std.sys.SocketAddr.localhost(0))?
+    std.sys.Net.set_nonblocking(fd, true)?
+    provide { desktop.Window } {
+        if !desktop.Window.open(960, 600) { return 2 }
+        defer desktop.Window.close()
+        match_loop(fd, std.sys.SocketAddr.localhost(port.to_u16()), smoke)?
+    }
+}

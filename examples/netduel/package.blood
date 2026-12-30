@@ -1,6 +1,9 @@
 Package {
     name: "netduel"
     entry: "netduel.main"
-    caps: [.Net, .Stdio, .Env]
-    deps: [Dep { name: "arena", caps: [] }]
+    caps: [.Net, .Stdio, .Env, .Clock]
+    deps: [
+        Dep { name: "arena", caps: [] }
+        Dep { name: "relay", caps: [.Net] }
+    ]
 }

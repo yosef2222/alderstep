@@ -1,4 +1,4 @@
-namespace netduel
+namespace relay
 
 /// This bounded replay uses a single byte for tick numbers 1 through 128.
 /// Only the server writes snapshots. Traces are transient and regenerated.
@@ -14,7 +14,7 @@ priv fn encode_fighter(mut out: Vec<u8>, f: arena.Fighter) {
     out.push(if f.spent { 1u8 } else { 0u8 })
 }
 
-priv fn encode(b: arena.Bout) -> Vec<u8> {
+pub fn encode(b: arena.Bout) -> Vec<u8> {
     let out: Vec<u8> = []
     out.push(b.tick.to_u8())
     encode_fighter(mut out, b.left)
@@ -22,7 +22,7 @@ priv fn encode(b: arena.Bout) -> Vec<u8> {
     out
 }
 
-priv fn decode_fighter(bytes: [u8], i: u64) -> arena.Fighter {
+pub fn decode_fighter(bytes: [u8], i: u64) -> arena.Fighter {
     arena.Fighter {
         x: bytes[i].to_i64() * 256 + bytes[i + 1].to_i64() - 320,
         health: bytes[i + 2].to_u64(), stamina: bytes[i + 3].to_u64(),
@@ -31,7 +31,7 @@ priv fn decode_fighter(bytes: [u8], i: u64) -> arena.Fighter {
     }
 }
 
-priv fn receive(fd: std.os.Fd, count: u64) -> Vec<u8> needs { std.sys.Net } fails { std.sys.IoError } {
+pub fn receive(fd: std.os.Fd, count: u64) -> Vec<u8> needs { std.sys.Net } fails { std.sys.IoError } {
     let bytes = std.bytes.Bytes.new()
     while bytes.len() < count {
         let remaining = count - bytes.len()

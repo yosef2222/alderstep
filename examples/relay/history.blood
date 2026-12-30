@@ -1,4 +1,4 @@
-namespace netduel
+namespace relay
 
 /// One sequence number per tick per connection. A slot contains the complete
 /// pre-tick state and both players' inputs, including guard transitions.
@@ -8,7 +8,7 @@ priv struct Frame {
     right: Option<u8> = .None,
 }
 
-priv struct Server {
+pub struct Server {
     world: arena.Bout = arena.Bout {},
     history: Vec<Frame> = [],
 }
@@ -18,7 +18,7 @@ priv fn intent(bits: u8) -> arena.Input {
         strike: bits & 4 != 0, guard: bits & 8 != 0 }
 }
 
-priv fn begin_tick(mut server: Server) {
+pub fn begin_tick(mut server: Server) {
     if server.history.len() == 16 { let _ = server.history.try_remove(0) }
     server.history.push(Frame { before: server.world.clone() })
     server.world.step(arena.Input {}, arena.Input {})
@@ -26,7 +26,7 @@ priv fn begin_tick(mut server: Server) {
 
 /// Rewind only within the retained window. An input may arrive out of order,
 /// but an already accepted sequence can never be replaced.
-priv fn submit(mut server: Server, right: bool, seq: u64, bits: u8, damage: u8) -> bool {
+pub fn submit(mut server: Server, right: bool, seq: u64, bits: u8, damage: u8) -> bool {
     if damage != 0 || bits > 15 || bits & 3 == 3 || seq == 0 || seq > server.world.tick { return false }
     let age = server.world.tick - seq
     if age >= server.history.len() { return false }
@@ -50,7 +50,7 @@ priv fn submit(mut server: Server, right: bool, seq: u64, bits: u8, damage: u8) 
 
 /// Local input is predicted immediately. A fresh snapshot replaces that tick,
 /// then the client reapplies only the unacknowledged local commands.
-priv struct Replica {
+pub struct Replica {
     world: arena.Bout = arena.Bout {},
     confirmed: u64 = 0,
     pending: Vec<u8> = [],
@@ -64,13 +64,13 @@ priv fn predict(mut world: arena.Bout, right: bool, bits: u8) {
     else { world.step(intent(bits), arena.Input {}) }
 }
 
-priv fn local_input(mut client: Replica, right: bool, bits: u8) {
+pub fn local_input(mut client: Replica, right: bool, bits: u8) {
     if client.pending.len() == 16 { let _ = client.pending.try_remove(0) }
     client.pending.push(bits)
     predict(mut client.world, right, bits)
 }
 
-priv fn reconcile(mut client: Replica, right: bool, snapshot: arena.Bout) -> bool {
+pub fn reconcile(mut client: Replica, right: bool, snapshot: arena.Bout) -> bool {
     if snapshot.tick <= client.confirmed || snapshot.tick > client.world.tick { return false }
     let outstanding = client.world.tick - snapshot.tick
     if outstanding > client.pending.len() { return false }

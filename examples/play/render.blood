@@ -74,9 +74,14 @@ priv fn hall(s: Session) needs { desktop.Window } {
         label(22, 72, 0xffe684, "Sweep  ${t.start} -> ${t.finish}    $contact")
     }
     label(22, 27, 0xffe1ae, "ALDERSTEP   /   ASH HALL     Tick ${s.bout.tick}")
-    label(22, 49, 0xe9f0e9, "A D  move     Space  thrust     Shift  guard / parry     Q E  camera     T  trace")
+    if s.online {
+        let team = if s.right { "Ember / right" } else { "Teal / left" }
+        label(22, 49, 0xe9f0e9, "$team     A D  move     Space  thrust     Shift  guard / parry")
+    } else {
+        label(22, 49, 0xe9f0e9, "A D  move     Space  thrust     Shift  guard / parry     Q E  camera     T  trace")
+    }
     if s.bout.left.health == 0 || s.bout.right.health == 0 {
-        label(22, 96, 0xffe684, "Bout over    R  restart")
+        label(22, 96, 0xffe684, if s.online { "Bout over    Esc  leave" } else { "Bout over    R  restart" })
     }
 }
 
@@ -100,6 +105,10 @@ priv fn race(s: Session) needs { desktop.Window } {
 
 pub fn draw(s: Session, elapsed: u64) needs { desktop.Window } {
     if s.course { race(s) } else { hall(s) }
+    if s.online {
+        label(22, desktop.Window.height() - 20, 0xe9f0e9, "NETWORK     Esc  leave     Frame  $elapsed us")
+        return
+    }
     let mode = if s.paused { "PAUSED" } else { "LIVE" }
     label(22, desktop.Window.height() - 20, 0xe9f0e9,
         "$mode     Tab  scene     R  reset     P  pause     .  step     Esc  quit     Frame  $elapsed us")

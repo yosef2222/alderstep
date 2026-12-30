@@ -36,22 +36,22 @@ priv fn server(mode: str) -> u8 needs { std.sys.Net, std.sys.Stdio } fails { std
     let b = std.sys.Net.accept(listener)?
     defer std.sys.Net.close_quiet(move b)
     std.sys.Net.send(b, [1u8])?
-    let s = Server {}
+    let s = relay.Server {}
     let packets: Vec<Packet> = []
     let snapshots: Vec<Vec<u8>> = []
     for tick in 1..=128u64 {
-        let l = receive(a, 3)?
-        let r = receive(b, 3)?
+        let l = relay.receive(a, 3)?
+        let r = relay.receive(b, 3)?
         if !queue(mut packets, l, tick, false, mode) || !queue(mut packets, r, tick, true, mode) { return 2 }
-        begin_tick(mut s)
+        relay.begin_tick(mut s)
         let i: u64 = 0
         while i < packets.len() {
             if packets[i].due > tick { i += 1 } else {
                 let .Some(p) = packets.try_remove(i) else { return 3 }
-                if !submit(mut s, p.right, p.seq, p.bits, 0) { return 4 }
+                if !relay.submit(mut s, p.right, p.seq, p.bits, 0) { return 4 }
             }
         }
-        snapshots.push(encode(s.world))
+        snapshots.push(relay.encode(s.world))
         if snapshots.len() > 5 { let _ = snapshots.try_remove(0) }
         // The last eight inputs are idle. Flush a final authoritative snapshot.
         let delay = if tick == 128 { 0u64 } else { lag(mode, tick, 2) }
@@ -66,7 +66,7 @@ priv fn server(mode: str) -> u8 needs { std.sys.Net, std.sys.Stdio } fails { std
             std.sys.Net.send(b, snapshots[index])?
         }
     }
-    std.sys.Stdio.write_out("${encode(s.world)}\n")?
+    std.sys.Stdio.write_out("${relay.encode(s.world)}\n")?
     0
 }
 
@@ -85,22 +85,22 @@ priv fn recorded(tick: u64, right: bool) -> u8 {
 priv fn client(port: u16) -> u8 needs { std.sys.Net, std.sys.Stdio } fails { std.sys.IoError } {
     let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None)?
     defer std.sys.Net.close_quiet(move fd)
-    let role = receive(fd, 1)?
+    let role = relay.receive(fd, 1)?
     if role.len() != 1 { return 5 }
     let right = role[0] == 1
-    let replica = Replica {}
+    let replica = relay.Replica {}
     for tick in 1..=128u64 {
         let bits = recorded(tick, right)
-        local_input(mut replica, right, bits)
+        relay.local_input(mut replica, right, bits)
         std.sys.Net.send(fd, [tick.to_u8(), bits, 0u8])?
-        let bytes = receive(fd, 17)?
+        let bytes = relay.receive(fd, 17)?
         if bytes.len() != 17 { return 6 }
         let snapshot = arena.Bout { tick: bytes[0].to_u64(),
-            left: decode_fighter(bytes, 1), right: decode_fighter(bytes, 9) }
-        let _ = reconcile(mut replica, right, snapshot)
+            left: relay.decode_fighter(bytes, 1), right: relay.decode_fighter(bytes, 9) }
+        let _ = relay.reconcile(mut replica, right, snapshot)
     }
     if replica.confirmed != 128 { return 7 }
-    std.sys.Stdio.write_out("${encode(replica.world)}\n${replica.corrections}\n")?
+    std.sys.Stdio.write_out("${relay.encode(replica.world)}\n${replica.corrections}\n")?
     0
 }
 
