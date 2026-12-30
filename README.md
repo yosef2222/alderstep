@@ -98,7 +98,7 @@ On Linux with the desktop dependencies and an X display, run `python3 tools/live
 
 If a player process crashes, the launcher tries one restart on the same local UDP port. The host keeps simulating while the seat is vacant. Recovery depends on that port remaining available and the client returning within five seconds. Escape exits normally. The demo has no authentication or internet matchmaking.
 
-Run `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24 -noreset' python3 tools/live.py --check` to compare both clients with the host. A second run exits one player after the first two hits, restores that seat and verifies an additional hit by the replacement. The final run checks timeout behavior with a missing peer.
+Run `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24 -noreset' python3 tools/live.py --check` to compare both clients with the host. A second run exits one player after the first two hits, restores that seat and verifies an additional hit by the replacement. A third run repeats recovery on the other client while delaying and dropping datagrams in both directions. The final run checks timeout behavior with a missing peer.
 
 ## Replay a network duel
 

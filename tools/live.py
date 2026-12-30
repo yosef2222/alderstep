@@ -6,6 +6,7 @@ import subprocess
 import time
 
 from check import ROOT
+from delay import DelayedLink
 
 BUILD = ROOT / "build"
 
@@ -58,25 +59,33 @@ def check_disconnect():
         host.stdout.close()
 
 
-def run_match(check, interrupt=False):
+def run_match(check, interrupt=False, delayed=False):
     """Rebind the crashed player's existing endpoint once during the grace period."""
     flags = ["--smoke"] if check else []
     host = subprocess.Popen([BUILD / "host", *flags], stdout=subprocess.PIPE, text=True)
     processes = [host]
+    link = None
 
-    def launch(mode, local="0"):
-        player = subprocess.Popen([BUILD / "player", port, mode, local],
+    def launch(index, mode, local="0"):
+        destination = str(endpoints[index].getsockname()[1]) if link else port
+        player = subprocess.Popen([BUILD / "player", destination, mode, local],
                                   stdout=subprocess.PIPE, text=True)
         processes.append(player)
         bound = announced_port(player)
         if local != "0" and bound != local:
             raise RuntimeError("Reconnected to the wrong endpoint")
+        if link:
+            link.players[endpoints[index]] = ("127.0.0.1", int(bound))
         return player, bound
 
     try:
         port = announced_port(host)
+        if delayed:
+            link = DelayedLink(port)
+            endpoints = [link.add_seat(), link.add_seat()]
         mode = "--smoke" if check else "--live"
-        seats = [launch("--drop" if interrupt else mode), launch(mode)]
+        drop = 1 if delayed else 0
+        seats = [launch(i, "--drop" if interrupt and i == drop else mode) for i in range(2)]
         restarted = {}
         deadline = time.monotonic() + 20
         while host.poll() is None:
@@ -85,15 +94,20 @@ def run_match(check, interrupt=False):
             for index, (player, local) in enumerate(seats):
                 if player.poll() in (None, 0):
                     continue
-                expected_drop = interrupt and index == 0 and player.returncode == 5
+                expected_drop = interrupt and index == drop and player.returncode == 5
                 if index in restarted or (check and not expected_drop):
                     raise RuntimeError(f"{player.args}: exit {player.returncode}")
                 restarted[index] = player.stdout.read().strip()
-                seats[index] = launch("--resume-smoke" if check else mode, local)
+                seats[index] = launch(index, "--resume-smoke" if check else mode, local)
                 print(f"Restarted player {index + 1} on the original loopback port")
-            time.sleep(0.02)
+            if link:
+                link.pump(0.02)
+            else:
+                time.sleep(0.02)
         if host.returncode:
             raise RuntimeError(f"Host exited with {host.returncode}")
+        if link:
+            link.finish()
         result = host.stdout.read().strip()
         print("host", result)
         if check:
@@ -101,7 +115,7 @@ def run_match(check, interrupt=False):
                 raise RuntimeError("Unexpected restart count")
             expected = "145 75 75"
             if interrupt:
-                expected = "145 75 50" if restarted[0].startswith("joined 0 ") else "145 50 75"
+                expected = "145 75 50" if restarted[drop].startswith("joined 0 ") else "145 50 75"
             if result != expected:
                 raise RuntimeError(f"Expected {expected}, received {result}")
         roles = set()
@@ -122,6 +136,8 @@ def run_match(check, interrupt=False):
                     if old[:2] != [tag, role] or not int(old[2]) < 85 <= int(tick) < 145:
                         raise RuntimeError("Restart lost the original seat or match clock")
     finally:
+        if link:
+            link.close()
         for process in processes:
             if process.poll() is None:
                 process.kill()
@@ -139,6 +155,7 @@ def main():
     run_match(args.check)
     if args.check:
         run_match(True, interrupt=True)
+        run_match(True, interrupt=True, delayed=True)
         check_disconnect()
 
 
