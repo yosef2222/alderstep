@@ -1,0 +1,64 @@
+namespace arena
+
+test "ash pike crosses a target between samples and scores only once" {
+    let b = Bout { right: Fighter { x: 41 } }
+    b.step(Input { strike: true }, Input {})
+    assert b.left.stamina == 70
+    while b.tick < 10 { b.step(Input {}, Input {}) }
+    assert b.left.phase() == .Windup
+    b.step(Input {}, Input {})
+    assert b.left.phase() == .Release && b.left_trace.active
+    b.step(Input {}, Input {})
+    b.step(Input {}, Input {})
+    assert b.left_trace.start == 24 && b.left_trace.finish == 72
+    assert b.left_trace.contact == .Hit && b.right.health == 75
+    b.step(Input {}, Input {})
+    assert b.left.phase() == .Release && b.left_trace.contact == .Miss
+    b.step(Input {}, Input {})
+    assert b.left.phase() == .Recovery && !b.left_trace.active
+    while b.tick < 33 { b.step(Input {}, Input {}) }
+    assert b.left.phase() == .Ready && b.right.health == 75
+    assert sweep(Fighter { x: 0, swing: 11, spent: true }, Fighter { x: 40 }, 40, 1).contact == .Miss
+}
+
+test "the fourth guard tick parries and the fifth blocks" {
+    for age in 3..=4u64 {
+        let b = Bout { left: Fighter { x: 0, swing: 10 }, right: Fighter { x: 48, guarding: age } }
+        b.step(Input {}, Input { guard: true })
+        assert b.right.health == 100
+        if age == 3 {
+            assert b.left_trace.contact == .Parry && b.left.stun == 18
+            assert b.left.swing == 0
+        } else {
+            assert b.left_trace.contact == .Block && b.right.stamina == 87
+        }
+    }
+}
+
+test "exhaustion prevents a strike and a hit interrupts windup" {
+    let b = Bout { left: Fighter { x: -40, stamina: 29 }, right: Fighter { x: 0, swing: 9 } }
+    b.step(Input { strike: true }, Input {})
+    assert b.left.swing == 0 && b.left.stamina == 30
+    b.step(Input { strike: true }, Input {})
+    assert b.right_trace.contact == .Hit && b.left.phase() == .Stunned
+    assert b.left.swing == 0 && b.left.health == 75
+    for _ in 0..12u64 { b.step(Input { strike: true }, Input {}) }
+    assert b.left.swing == 0
+}
+
+test "simultaneous hits trade, lethal damage clamps, and a finished bout stops scoring" {
+    let b = Bout { left: Fighter { x: 0, swing: 10, health: 1 }, right: Fighter { x: 38, swing: 10 } }
+    b.step(Input {}, Input {})
+    assert b.left.phase() == .Down && b.right.health == 75
+    b.step(Input { strike: true }, Input {})
+    assert b.right.health == 75 && !b.left_trace.active
+}
+
+test "a moving target crossing the tip counts and an out of reach target is safe" {
+    let f = Fighter { x: 0, swing: 11 }
+    assert sweep(f, Fighter { x: 47 }, 50, 1).contact == .Hit
+    assert sweep(f, Fighter { x: 50 }, 47, 1).contact == .Miss
+    let b = Bout { left: Fighter { x: -300 }, right: Fighter { x: 300 } }
+    for _ in 0..40u64 { b.step(Input { strike: true }, Input {}) }
+    assert b.right.health == 100
+}

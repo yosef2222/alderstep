@@ -1,4 +1,4 @@
 Workspace {
     toolchain: "0.0.28"
-    members: ["engine", "examples/duel", "examples/checkpoints"]
+    members: ["engine", "examples/duel", "examples/checkpoints", "examples/arena"]
 }

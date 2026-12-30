@@ -1,0 +1,5 @@
+Package {
+    name: "arena"
+    caps: []
+    deps: [Dep { name: "alderstep", caps: [] }]
+}

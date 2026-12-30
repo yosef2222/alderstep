@@ -1,0 +1,145 @@
+namespace arena
+
+/// One fixed tick of intent. Each combatant faces the other down the lane.
+@derive(Copy, Eq)
+pub struct Input {
+    pub toward: bool = false,
+    pub away: bool = false,
+    pub strike: bool = false,
+    pub guard: bool = false,
+}
+
+@derive(Copy, Eq)
+pub enum Phase { Ready, Windup, Release, Recovery, Stunned, Down }
+
+@derive(Copy, Eq)
+pub enum Contact { Miss, Hit, Block, Parry }
+
+@derive(Copy, Eq)
+pub struct Fighter {
+    pub x: i64,
+    pub health: u64 = 100,
+    pub stamina: u64 = 100,
+    pub swing: u64 = 0,
+    pub stun: u64 = 0,
+    pub guarding: u64 = 0,
+    pub spent: bool = false,
+}
+
+@derive(Copy, Eq)
+pub struct Trace {
+    pub start: i64 = 0,
+    pub finish: i64 = 0,
+    pub active: bool = false,
+    pub contact: Contact = .Miss,
+}
+
+@derive(Eq)
+pub struct Bout {
+    pub tick: u64 = 0,
+    pub left: Fighter = Fighter { x: -72 },
+    pub right: Fighter = Fighter { x: 72 },
+    pub left_trace: Trace = Trace {},
+    pub right_trace: Trace = Trace {},
+}
+
+pub fn Fighter.phase(f: Fighter) -> Phase {
+    if f.health == 0 { return .Down }
+    if f.stun > 0 { return .Stunned }
+    if f.swing == 0 { return .Ready }
+    if f.swing <= 10 { return .Windup }
+    if f.swing <= 14 { return .Release }
+    .Recovery
+}
+
+priv fn prepare(mut f: Fighter, input: Input, facing: i64) {
+    if f.stun > 0 {
+        f.stun -= 1
+        return
+    }
+    if f.swing > 0 {
+        f.swing += 1
+        if f.swing > 32 { f.swing = 0 }
+        return
+    }
+    if input.guard && f.stamina > 0 {
+        f.guarding += 1
+        f.stamina -= 1
+        return
+    }
+    f.guarding = 0
+    if input.strike && f.stamina >= 30 {
+        f.swing = 1
+        f.spent = false
+        f.stamina -= 30
+        return
+    }
+    if !input.guard && f.stamina < 100 { f.stamina += 1 }
+    if input.toward != input.away {
+        f.x += if input.toward { facing * 3 } else { -facing * 3 }
+        if f.x < -320 { f.x = -320 }
+        if f.x > 320 { f.x = 320 }
+    }
+}
+
+/// The ash pike extends 48 units per release tick. Subtract the defender's
+/// motion so a moving target and a fast tip cannot pass between samples.
+priv fn sweep(f: Fighter, target: Fighter, previous_target: i64, facing: i64) -> Trace {
+    if f.phase() != .Release { return Trace {} }
+    let start = f.x + facing * (f.swing.to_i64() - 11) * 48
+    let finish = start + facing * 48
+    let trace = Trace { start, finish, active: true }
+    if f.spent || !alderstep.crossed(start - previous_target, finish - target.x, 0) { return trace }
+    trace.contact = if target.guarding == 0 { .Hit }
+        else if target.guarding <= 4 { .Parry }
+        else if target.stamina >= 12 { .Block }
+        else { .Hit }
+    trace
+}
+
+priv fn interrupt(mut f: Fighter, duration: u64) {
+    f.swing = 0
+    f.stun = duration
+    f.guarding = 0
+}
+
+priv fn resolve(mut attacker: Fighter, mut target: Fighter, contact: Contact) {
+    if contact == .Miss { return }
+    attacker.spent = true
+    match contact {
+        .Miss => {}
+        .Parry => interrupt(mut attacker, 18)
+        .Block => { target.stamina -= 12 }
+        .Hit => {
+            target.health = if target.health > 25 { target.health - 25 } else { 0 }
+            interrupt(mut target, 12)
+        }
+    }
+}
+
+/// Both sweeps use the same pre-impact state. Simultaneous hits trade.
+pub fn Bout.step(mut b: Bout, left: Input, right: Input) {
+    b.tick += 1
+    b.left_trace = Trace {}
+    b.right_trace = Trace {}
+    if b.left.health == 0 || b.right.health == 0 { return }
+    let lx = b.left.x
+    let rx = b.right.x
+    prepare(mut b.left, left, 1)
+    prepare(mut b.right, right, -1)
+    if b.right.x - b.left.x < 32 {
+        b.left.x = lx
+        b.right.x = rx
+    }
+    b.left_trace = sweep(b.left, b.right, rx, 1)
+    b.right_trace = sweep(b.right, b.left, lx, -1)
+    resolve(mut b.left, mut b.right, b.left_trace.contact)
+    resolve(mut b.right, mut b.left, b.right_trace.contact)
+}
+
+pub fn Bout.opponent(b: Bout) -> Input {
+    let distance = b.right.x - b.left.x
+    let beat = b.tick % 108
+    Input { toward: distance > 145, away: distance < 85,
+        strike: beat == 30 && distance <= 192, guard: beat >= 80 && beat < 97 }
+}

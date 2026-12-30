@@ -15,3 +15,7 @@ Local verification uses `blood check`, `blood test --engine vm`, `blood test --e
 `python3 tools/browser.py --check` passed on Chromium 142.0.7444.175 with LLD 19.1.7. The linker was missing initially. A temporary copy of Debian's lld-19 passed verification against the signed package index. Set `BLOOD_WASM_LD` if the installation lacks an unversioned executable.
 
 `blood build APP.main --target wasm32-wasip1 --release` produced 23,444 bytes for duel and 22,922 for checkpoints at the simulation revision. Both modules import only `wasi_snapshot_preview1.fd_write` and `wasi_snapshot_preview1.proc_exit`. The offline page was 70,488 bytes including both base64 modules. The browser executed each module with fresh memory and matched the eight rows and header against each native executable. The adapter supplies output and exit only. Filesystem, networking, graphics and threaded WASI applications are outside this test.
+
+## Arena
+
+`blood test examples/arena --engine native` and the VM equivalent passed five combat tests. The 19-test workspace passed with the original traces. The game owns a lane-based ash pike duel, guard timing, stamina, mirrored sweeps, hit reactions, simultaneous contact resolution and opponent inputs. This is separate from the minimal eight-tick duel fixture.
