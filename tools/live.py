@@ -10,12 +10,12 @@ from check import ROOT
 BUILD = ROOT / "build"
 
 
-def announced_port(host):
-    if not select.select([host.stdout], [], [], 10)[0]:
-        raise RuntimeError("No server port")
-    port = host.stdout.readline().strip()
-    if not port.isdecimal():
-        raise RuntimeError("Server failed to start")
+def announced_port(process):
+    if not select.select([process.stdout], [], [], 10)[0]:
+        raise RuntimeError(f"No port from {process.args}")
+    port = process.stdout.readline().strip()
+    if not port.isdecimal() or not 1 <= int(port) <= 65535:
+        raise RuntimeError(f"Failed to bind {process.args}")
     return port
 
 
@@ -58,6 +58,77 @@ def check_disconnect():
         host.stdout.close()
 
 
+def run_match(check, interrupt=False):
+    """Rebind the crashed player's existing endpoint once during the grace period."""
+    flags = ["--smoke"] if check else []
+    host = subprocess.Popen([BUILD / "host", *flags], stdout=subprocess.PIPE, text=True)
+    processes = [host]
+
+    def launch(mode, local="0"):
+        player = subprocess.Popen([BUILD / "player", port, mode, local],
+                                  stdout=subprocess.PIPE, text=True)
+        processes.append(player)
+        bound = announced_port(player)
+        if local != "0" and bound != local:
+            raise RuntimeError("Reconnected to the wrong endpoint")
+        return player, bound
+
+    try:
+        port = announced_port(host)
+        mode = "--smoke" if check else "--live"
+        seats = [launch("--drop" if interrupt else mode), launch(mode)]
+        restarted = {}
+        deadline = time.monotonic() + 20
+        while host.poll() is None:
+            if check and time.monotonic() >= deadline:
+                raise RuntimeError("Timed out waiting for the host")
+            for index, (player, local) in enumerate(seats):
+                if player.poll() in (None, 0):
+                    continue
+                expected_drop = interrupt and index == 0 and player.returncode == 5
+                if index in restarted or (check and not expected_drop):
+                    raise RuntimeError(f"{player.args}: exit {player.returncode}")
+                restarted[index] = player.stdout.read().strip()
+                seats[index] = launch("--resume-smoke" if check else mode, local)
+                print(f"Restarted player {index + 1} on the original loopback port")
+            time.sleep(0.02)
+        if host.returncode:
+            raise RuntimeError(f"Host exited with {host.returncode}")
+        result = host.stdout.read().strip()
+        print("host", result)
+        if check:
+            if bool(restarted) != interrupt:
+                raise RuntimeError("Unexpected restart count")
+            expected = "145 75 75"
+            if interrupt:
+                expected = "145 75 50" if restarted[0].startswith("joined 0 ") else "145 50 75"
+            if result != expected:
+                raise RuntimeError(f"Expected {expected}, received {result}")
+        roles = set()
+        for index, (player, _) in enumerate(seats):
+            if player.wait(timeout=7):
+                raise RuntimeError(f"{player.args}: exit {player.returncode}")
+            output = player.stdout.read().splitlines()
+            print("player", *output)
+            if check:
+                if len(output) != 2 or output[1] != result:
+                    raise RuntimeError("Live client diverged from the host")
+                tag, role, tick = output[0].split()
+                if tag != "joined" or role not in {"0", "1"} or role in roles:
+                    raise RuntimeError("Invalid live player role")
+                roles.add(role)
+                if index in restarted:
+                    old = restarted[index].split()
+                    if old[:2] != [tag, role] or not int(old[2]) < 85 <= int(tick) < 145:
+                        raise RuntimeError("Restart lost the original seat or match clock")
+    finally:
+        for process in processes:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stdout.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
@@ -65,27 +136,9 @@ def main():
     BUILD.mkdir(exist_ok=True)
     for entry, name in (("netduel.live.main", "host"), ("play.online.main", "player")):
         subprocess.run(["blood", "build", entry, "-o", BUILD / name], cwd=ROOT, check=True)
-    flags = ["--smoke"] if args.check else []
-    host = subprocess.Popen([BUILD / "host", *flags], stdout=subprocess.PIPE, text=True)
-    processes = [host]
-    try:
-        port = announced_port(host)
-        for _ in range(2):
-            processes.append(subprocess.Popen([BUILD / "player", port, *flags],
-                                              stdout=subprocess.PIPE, text=True))
-        for process in processes:
-            output, _ = process.communicate(timeout=20 if args.check else None)
-            if process.returncode:
-                raise RuntimeError(f"{process.args}: exit {process.returncode}")
-            print(process.args[0].name, output.strip())
-            if args.check and output.strip() != "145 75 75":
-                raise RuntimeError("Live participants failed to converge on two hits")
-    finally:
-        for process in processes:
-            if process.poll() is None:
-                process.kill()
-                process.wait()
+    run_match(args.check)
     if args.check:
+        run_match(True, interrupt=True)
         check_disconnect()
 
 

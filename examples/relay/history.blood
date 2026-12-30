@@ -74,9 +74,20 @@ pub struct Replica {
     world: arena.Bout = arena.Bout {},
     confirmed: u64 = 0,
     pending: Vec<u8> = [],
-    visual_x: i64 = 0,
-    last_x: i64 = 0,
+    priv from_x: i64 = 0,
+    priv last_x: i64 = 0,
+    priv round_over: bool = false,
     corrections: u64 = 0,
+}
+
+pub fn Replica.new() -> Replica { Replica {} }
+
+/// Draw one server interval behind the newest sample. Never extrapolate during
+/// a stall or feed the interpolated coordinate back into combat.
+pub fn Replica.remote_x(c: Replica, elapsed_us: u64) -> i64 {
+    if elapsed_us >= 16667 { return c.last_x }
+    let us = elapsed_us.to_i64()
+    (c.from_x * (16667 - us) + c.last_x * us) / 16667
 }
 
 priv fn predict(mut world: arena.Bout, right: bool, bits: u8) {
@@ -95,8 +106,14 @@ pub fn reconcile(mut client: Replica, right: bool, snapshot: arena.Bout) -> bool
     let outstanding = client.world.tick - snapshot.tick
     if outstanding > client.pending.len() { return false }
     let remote_x = if right { snapshot.left.x } else { snapshot.right.x }
-    client.visual_x = if client.confirmed == 0 { remote_x } else { (client.last_x + remote_x) / 2 }
+    let gap = snapshot.tick - client.confirmed
+    let ended = snapshot.left.health == 0 || snapshot.right.health == 0
+    client.from_x = remote_x
+    if client.confirmed > 0 && gap <= 16 && !(client.round_over && !ended) {
+        client.from_x -= (remote_x - client.last_x) / gap.to_i64()
+    }
     client.last_x = remote_x
+    client.round_over = ended
     client.confirmed = snapshot.tick
     let corrected = snapshot.clone()
     for i in (client.pending.len() - outstanding)..client.pending.len() {

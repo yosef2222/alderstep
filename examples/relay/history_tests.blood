@@ -38,5 +38,5 @@ test "prediction reconciles and smooths the remote position without editing simu
     assert !reconcile(mut c, false, w)
     w.step(intent(1), intent(1))
     assert reconcile(mut c, false, w)
-    assert c.visual_x == 67 && c.world.right.x == 66
+    assert c.remote_x(8333) == 67 && c.world.right.x == 66
 }

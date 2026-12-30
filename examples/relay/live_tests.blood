@@ -27,6 +27,27 @@ test "live prediction can resync after a dropped snapshot and ignores late state
     assert c.world.tick == 21 && c.world.left.x == -69
 }
 
+test "interpolation spans the last tick of a gap and snaps on long stalls and rematches" {
+    let c = Replica {}
+    let b = arena.Bout { tick: 10 }
+    assert sync(mut c, true, b)
+    assert c.remote_x(0) == -72
+    b.tick = 14
+    b.left.x = -60
+    assert sync(mut c, true, b)
+    assert c.remote_x(0) == -63 && c.remote_x(8333) == -61
+    assert c.remote_x(16667) == -60 && c.remote_x(std.u64.MAX) == -60
+    assert !sync(mut c, true, arena.Bout { tick: 12 })
+    assert c.remote_x(0) == -63 && c.world.left.x == -60
+    b.tick = 31
+    b.left.x = -9
+    b.right.health = 0
+    assert sync(mut c, true, b)
+    assert c.remote_x(0) == -9
+    assert sync(mut c, true, arena.Bout { tick: 32 })
+    assert c.remote_x(0) == -72
+}
+
 test "rematch needs two votes after the knock-out leaves history and isolates stale packets" {
     let s = Server.new()
     s.world.left.health = 0

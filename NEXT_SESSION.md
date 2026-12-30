@@ -17,6 +17,6 @@ The simulation queue is table-local. Snapshots capture motion at tick boundaries
 
 ## Next checks
 
-The latest verified state includes 33 tests, rematch voting and undoable scene hierarchy edits. Native Windows compilation needs the development tools listed in [progress](PROGRESS.md). Recheck GitHub Actions before claiming a remote result. Earlier runs were queued without a runner at inspection.
+The latest verified state includes 34 tests, local peer recovery and undoable scene hierarchy edits. Native Windows compilation needs the development tools listed in [progress](PROGRESS.md). Recheck GitHub Actions before claiming a remote result. Earlier runs were queued without a runner at inspection.
 
-The dropout test deliberately loses one peer. The remaining client receives a leave message after five seconds. Round reset waits until the knockout leaves the 16-tick history and retains the global sequence. Preserve those invariants when adding reconnect support. The next editor increment is content import and game preview. Keep the benchmark workloads and editor independent of private game assets.
+The live launcher restarts a failed client once on its original loopback port. A missing player still times out after five seconds. Round reset waits until the knockout leaves the 16-tick history and retains the global sequence. Preserve those invariants when testing live delay. The next editor increment is content import and game preview. Keep the benchmark workloads and editor independent of private game assets.

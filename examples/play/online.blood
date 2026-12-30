@@ -10,11 +10,11 @@ priv fn input(keys: u32, right: bool) -> u8 {
     bits
 }
 
-priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, smoke: bool) -> u8
+priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, mode: str) -> u8
     needs { desktop.Window, std.sys.Net, std.sys.Stdio } fails { std.sys.IoError } {
     let session = play.Session.new()
     session.online = true
-    let replica = relay.Replica {}
+    let replica = relay.Replica.new()
     let last = desktop.Window.now_us()
     let received = last
     let sent: u64 = 0
@@ -43,7 +43,9 @@ priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, smoke: bool) -> u8
             }
             let .Some(b) = relay.state(packet.data) else { continue }
             let right = packet.data[8] == 1
+            let first = replica.confirmed == 0
             if relay.sync(mut replica, right, b) {
+                if first { std.sys.Stdio.write_out("joined ${packet.data[8]} ${b.tick}\n")? }
                 received = now
                 session.right = right
                 updated = true
@@ -61,20 +63,25 @@ priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, smoke: bool) -> u8
             }
         } else if now - received > 5000000 { return 4 }
         if updated {
+            // Deliberately exit without LEAVE to exercise the launcher's recovery.
+            if mode == "--drop" && replica.confirmed >= 85 { return 5 }
             let seq = replica.confirmed + 1
             let bits = input(keys | pending, session.right)
             if replica.world.left.health > 0 && replica.world.right.health > 0 { wants_rematch = false }
             if wants_rematch { bits = relay.REMATCH }
             pending = 0
-            if smoke {
-                let start: u64 = if session.right { 62 } else { 10 }
+            if mode == "--smoke" || mode == "--drop" || mode == "--resume-smoke" {
+                let start: u64 = if mode == "--resume-smoke" { 111 } else if session.right { 62 } else { 10 }
                 bits = if seq >= start && seq < start + 16 { 4 } else { 0 }
             }
             let _ = std.sys.Net.send_to(fd, host, relay.input_packet(seq, bits))?
             relay.local_input(mut replica, session.right, bits)
             session.bout = replica.world.clone()
-            if session.right { session.bout.left.x = replica.visual_x }
-            else { session.bout.right.x = replica.visual_x }
+        }
+        if replica.confirmed > 0 && now - frame >= 16667 {
+            let remote = replica.remote_x(now - received)
+            if session.right { session.bout.left.x = remote }
+            else { session.bout.right.x = remote }
             play.draw(session, now - frame)
             if wants_rematch {
                 desktop.Window.text(22, 118, 0xffcf81, "Ready    /    Waiting for a rematch")
@@ -91,14 +98,17 @@ priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, smoke: bool) -> u8
 pub fn main() -> u8 needs { std.sys.Net, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
     let port = std.num.parse_u64(std.sys.Env.arg(0).unwrap_or("")) ?? 0
     if port == 0 || port > 65535 { return 1 }
-    let smoke = std.sys.Env.arg(1).unwrap_or("") == "--smoke"
+    let mode = std.sys.Env.arg(1).unwrap_or("")
+    let local = std.num.parse_u64(std.sys.Env.arg(2).unwrap_or("0")) ?? 65536
+    if local > 65535 { return 1 }
     let fd = std.sys.Net.socket(.V4, .Datagram)?
     defer std.sys.Net.close_quiet(move fd)
-    std.sys.Net.bind(fd, std.sys.SocketAddr.localhost(0))?
+    std.sys.Net.bind(fd, std.sys.SocketAddr.localhost(local.to_u16()))?
+    std.sys.Stdio.write_out("${std.sys.Net.local_port(fd)?}\n")?
     std.sys.Net.set_nonblocking(fd, true)?
     provide { desktop.Window } {
         if !desktop.Window.open(960, 600) { return 2 }
         defer desktop.Window.close()
-        match_loop(fd, std.sys.SocketAddr.localhost(port.to_u16()), smoke)?
+        match_loop(fd, std.sys.SocketAddr.localhost(port.to_u16()), mode)?
     }
 }

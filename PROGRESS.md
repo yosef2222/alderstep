@@ -63,3 +63,9 @@ The complete suite passed in a clean clone of `186e289` with `BLOOD_NO_VERDICT_C
 ## Hierarchy editing
 
 The inspector and scenecli now share add, reparent and leaf deletion commands. The history includes parent links and aligned transform rows. Deleting a middle leaf repairs later indices. The 33-test workspace passed in VM, native and optimized native modes on Linux and in the Windows VM. Xvfb clicks added and deleted a child. The saved files for all three scenes matched headless edits including a parent change. Invalid batches wrote no output.
+
+## Live recovery and interpolation
+
+The UDP client now samples remote position on its own frame clock. A short gap interpolates the last tick of movement. A gap longer than the 16-tick history or a rematch jumps to the new sample. Render coordinates stay separate from combat. All 34 tests passed in Linux VM, native and release modes and in the Windows VM. The five TCP cases remained unchanged.
+
+Under Xvfb both clients and host agreed on 75/75 health at tick 145. In the recovery test one process exited at tick 85 without leaving. A new process bound the same source port, regained the left role at tick 87, and landed a third hit. All three reported 75/50 at tick 145. A separate missing peer still timed out at tick 300. Loopback port reuse offers no authentication.
