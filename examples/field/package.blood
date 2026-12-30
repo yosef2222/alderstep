@@ -1,0 +1,10 @@
+Package {
+    name: "field"
+    entry: "field.main"
+    caps: [.Stdio, .Env, .Fs]
+    deps: [
+        Dep { name: "desktop", caps: [], allow_ffi: true }
+        Dep { name: "siege", caps: [] }
+        Dep { name: "measure", caps: [.Fs, .Stdio] }
+    ]
+}

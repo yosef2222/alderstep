@@ -114,6 +114,10 @@ The header is `alderstep 1 TICK`. Rows are `NAME PARENT X Z VX` with unique name
 
 The game reads initial fighter X positions from Hall or racer and gate X/Z positions from River. The preview clock and velocities are editor-only. A game can reject valid generic data, such as a course with unordered gates.
 
+## Watch and measure Tarnwatch
+
+Run `blood run field.main -- 32` on Linux with an X display to watch two teams contest three posts. Escape quits. The [scale probe](docs/scale.md) compares 2, 8, 16, 32 and 64 actors across separate headless bot, loopback and rendered workloads.
+
 ## Extend the project
 
 - **Engine developers** can start with [the library tests](engine/motion_tests.blood). The core has no platform capabilities or game dependencies.

@@ -189,6 +189,7 @@ void ald_text(int x, int y, uint32_t color, const uint8_t *s, size_t n) {
     glEnable(GL_DEPTH_TEST);
 }
 void ald_present(void) { glXSwapBuffers(display, window); }
+void ald_finish(void) { glFinish(); }
 
 // Draw a nearer triangle first and cover it with a farther triangle.
 bool ald_depth_probe(void) {

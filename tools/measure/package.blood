@@ -1,0 +1,4 @@
+Package {
+    name: "measure"
+    caps: [.Fs, .Stdio]
+}

@@ -1,0 +1,30 @@
+namespace siege
+
+test "closed query radius, relevance culling and complete snapshots" {
+    assert near(Point { x: 0, z: 0 }, Point { x: 3, z: 4 }, 5)
+    let f = Field.new(2)
+    assert f.packet(0).len() == 6 && f.packet(1)[1] == 1
+    for _ in 0..100u64 { assert f.step([1, 1]) }
+    assert f.packet(0).len() == 11 && f.packet(0)[0] == 2
+    assert f.progress[1] == 0
+}
+
+test "invalid orders are atomic and opposing captures score independently" {
+    let f = Field.new(2)
+    let before = f.units.clone()
+    assert !f.step([0, 3]) && !f.step([1])
+    assert f.units == before && f.tick == 0
+    for _ in 0..140u64 { assert f.step([0, 2]) }
+    assert f.blue > 0 && f.red > 0
+}
+
+test "all supported scale stages produce valid relevant packets" {
+    for n in [2u64, 8, 16, 32, 64] {
+        let f = Field.new(n)
+        for _ in 0..240u64 { f.bots() }
+        for i in 0..n {
+            let p = f.packet(i)
+            assert p[0] >= 1 && p.len() == 1 + p[0].to_u64() * 5
+        }
+    }
+}

@@ -14,6 +14,7 @@ pub extern service Window {
     fn box(x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, color: u32) = "ald_box"
     fn text(x: i32, y: i32, color: u32, bytes: [u8]) = "ald_text"
     fn present() = "ald_present"
+    fn finish() = "ald_finish"
     fn depth_probe() -> bool = "ald_depth_probe"
     fn pixels() -> u64 = "ald_pixels"
     fn request_close() = "ald_request_close"

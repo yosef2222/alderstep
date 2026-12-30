@@ -33,3 +33,11 @@ The workspace passed 22 tests. Cases include reversing a hit when a guard arrive
 ## Editor
 
 `bash tools/editor.sh` opened Hall, River and the generic [preview](editor/preview.scene) in a real GLX inspector on Xvfb. It exercised the keyboard handler for select, increment, undo, redo and step. Each atomic save matched the CLI batch byte for byte and round-tripped. The game loaded both edited examples and retained the edited spawn after reset. Three editor tests passed in both VM and native modes. The full 25-test workspace, desktop smoke and original traces passed. The inspector is a transform preview. It does not simulate game rules, import meshes or edit hierarchy links.
+
+## Scale
+
+All 15 [Tarnwatch stages](docs/scale.md) passed with matching objective scores. A preliminary memory measurement included Python's peak before exec. The recorded run instead reads each program's Linux high-water mark. The 28-test workspace passed in VM, native and optimized native modes with both CSV traces unchanged. A 64-actor frame was inspected on Xvfb.
+
+## Windows probe
+
+The checksum-verified Windows x86-64 Blood 0.0.28 archive passed `blood check` and all 28 VM tests, including the eight replay seeds. `blood build duel.main` failed before native compilation because the compiler could not start `clang.exe`. No Windows C++ workload or Windows SDK was found in the standard installation paths. The current native viewport is Linux GLX only.

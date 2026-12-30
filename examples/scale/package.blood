@@ -1,0 +1,9 @@
+Package {
+    name: "scale"
+    entry: "scale.main"
+    caps: [.Net, .Stdio, .Env, .Fs]
+    deps: [
+        Dep { name: "siege", caps: [] }
+        Dep { name: "measure", caps: [.Fs, .Stdio] }
+    ]
+}
