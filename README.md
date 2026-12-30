@@ -19,7 +19,7 @@ Open [the trace viewer](docs/trace-viewer.html) in a browser after downloading t
 
 The [motion table](engine/motion.blood) supports creation, removal and safe slot reuse. The headless examples share motion and point-crossing queries. Their scoring rules live in the games.
 
-The development workspace passes 31 tests on Linux x86-64 under WSL2 and 31 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
+The development workspace passes 33 tests on Linux x86-64 under WSL2 and 33 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
 
 See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 
@@ -116,9 +116,17 @@ cp examples/arena/hall.scene build/trial.scene
 ./build/alderstep build/edited.scene
 ```
 
-Click a hierarchy row or use Up/Down to select a node. Use Tab to select X, Z or velocity X and Left/Right to adjust. The toolbar controls play, step, undo, redo and save. Their shortcuts are P, period, Z, Y and F2. Saving atomically replaces the open file. Escape exits without saving pending changes. Try [River Gates](examples/checkpoints/river.scene) with the same tools.
+Click a hierarchy row or use Up/Down to select a node. Use Tab to select X, Z, velocity X or parent and Left/Right to adjust. Add child creates a node at the origin with an unused name. Delete removes a leaf. Undo and redo cover hierarchy changes and transforms together. The toolbar controls play, step, undo, redo and save. Their shortcuts are P, period, Z, Y and F2. Saving atomically replaces the open file. Escape exits without saving pending changes. Try [River Gates](examples/checkpoints/river.scene) with the same tools.
 
-The header is `alderstep 1 TICK`. Rows are `NAME PARENT X Z VX` with unique names, zero-based indices, parents before children and -1 for roots. Coordinates are absolute. The hierarchy groups nodes without inheriting transforms. `scenecli FILE` prints canonical state. Append `set INDEX X Z VX`, `step`, `undo` or `redo` in sequence. Invalid edits exit nonzero without writing partial output. Never redirect into the input file.
+The header is `alderstep 1 TICK`. Each scene has 1–256 rows of `NAME PARENT X Z VX` with unique names, zero-based indices, parents before children and -1 for roots. Coordinates are absolute. Reparenting preserves transforms. `scenecli FILE` prints canonical state. Append commands in sequence. Invalid edits exit nonzero without writing partial output. Never redirect into the input file.
+
+| Command | Effect |
+| --- | --- |
+| `add PARENT NAME` | Append a node at the origin. Use 1–32 printable ASCII characters without spaces. |
+| `parent INDEX PARENT` | Attach to an earlier node or detach with -1. |
+| `delete INDEX` | Remove a leaf and renumber subsequent indices and links. |
+| `set INDEX X Z VX` | Change a transform. |
+| `step`, `undo`, `redo` | Advance one tick or navigate the last 64 edits. |
 
 The game reads initial fighter X positions from Hall or racer and gate X/Z positions from River. The preview clock and velocities are editor-only. A game can reject valid generic data, such as a course with unordered gates.
 

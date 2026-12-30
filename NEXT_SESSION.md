@@ -17,6 +17,6 @@ The simulation queue is table-local. Snapshots capture motion at tick boundaries
 
 ## Next checks
 
-The latest verified state includes 31 tests and rematch voting on top of the original live match commit `7e386ac`. Native Windows compilation needs the development tools listed in [progress](PROGRESS.md). Recheck GitHub Actions before claiming a remote result. Earlier runs were queued without a runner at inspection.
+The latest verified state includes 33 tests, rematch voting and undoable scene hierarchy edits. Native Windows compilation needs the development tools listed in [progress](PROGRESS.md). Recheck GitHub Actions before claiming a remote result. Earlier runs were queued without a runner at inspection.
 
-The dropout test deliberately loses one peer. The remaining client receives a leave message after five seconds. Round reset waits until the knockout leaves the 16-tick history and retains the global sequence. Preserve those invariants when adding reconnect support. The next editor increment is content import and hierarchy editing. Keep the benchmark workloads and editor independent of private game assets.
+The dropout test deliberately loses one peer. The remaining client receives a leave message after five seconds. Round reset waits until the knockout leaves the 16-tick history and retains the global sequence. Preserve those invariants when adding reconnect support. The next editor increment is content import and game preview. Keep the benchmark workloads and editor independent of private game assets.

@@ -17,23 +17,44 @@ pub struct Transform {
 
 priv struct State {
     tick: u64,
+    nodes: Vec<Node>,
     values: Vec<Transform>,
 }
 
 pub struct Document {
-    priv nodes: Vec<Node>,
     priv current: State,
     priv past: Vec<State> = [],
     priv future: Vec<State> = [],
 }
 
-pub fn Document.count(d: Document) -> u64 { d.nodes.len() }
+pub fn Document.count(d: Document) -> u64 { d.current.nodes.len() }
 pub fn Document.tick(d: Document) -> u64 { d.current.tick }
-pub fn Document.nodes(d: Document) -> [Node] { d.nodes.view_of() }
+pub fn Document.nodes(d: Document) -> [Node] { d.current.nodes.view_of() }
 pub fn Document.values(d: Document) -> [Transform] { d.current.values.view_of() }
 
 priv fn valid(t: Transform) -> bool {
     t.x >= -350 && t.x <= 350 && t.z >= -174 && t.z <= 174 && t.vx >= -32 && t.vx <= 32
+}
+
+priv fn available(nodes: [Node], name: str) -> bool {
+    if name.len == 0 || name.len > 32 { return false }
+    for ch in std.bytes.of_str(name) {
+        if ch < 33 || ch > 126 { return false }
+    }
+    for node in nodes { if node.name == name { return false } }
+    true
+}
+
+pub fn Document.next_name(d: Document) -> str {
+    for i in 1..258u64 {
+        let name = "Node$i"
+        if available(d.nodes(), name) { return name }
+    }
+    ""
+}
+
+priv fn valid_parent(index: u64, parent: i64) -> bool {
+    parent >= -1 && parent < index.to_i64()
 }
 
 /// One parent before its children, or -1 for a root. No forward edges or cycles.
@@ -49,27 +70,22 @@ pub fn parse(text: str) -> Document fails { Invalid } {
     let values: Vec<Transform> = []
     for i in 1..lines.len() {
         let fields = std.text.split_whitespace(lines[i])
-        if fields.len() != 5 || fields[0].len > 32 { fail Invalid {} }
-        let name: [u8] = fields[0]
-        for ch in name {
-            if ch < 33 || ch > 126 { fail Invalid {} }
-        }
-        for node in nodes { if node.name == fields[0] { fail Invalid {} } }
+        if fields.len() != 5 || !available(nodes, fields[0]) { fail Invalid {} }
         let parent = std.num.parse_i64(fields[1]) ?? -2
-        if parent < -1 || parent >= nodes.len().to_i64() { fail Invalid {} }
+        if !valid_parent(nodes.len(), parent) { fail Invalid {} }
         let t = Transform { x: std.num.parse_i64(fields[2]) ?? 999,
             z: std.num.parse_i64(fields[3]) ?? 999, vx: std.num.parse_i64(fields[4]) ?? 999 }
         if !valid(t) { fail Invalid {} }
         nodes.push(Node { name: fields[0].clone(), parent })
         values.push(t)
     }
-    Document { nodes: move nodes, current: State { tick, values: move values } }
+    Document { current: State { tick, nodes: move nodes, values: move values } }
 }
 
 pub fn Document.text(d: Document) -> str {
     let out = "alderstep 1 ${d.current.tick}\n"
     for i in 0..d.count() {
-        let n = d.nodes[i]
+        let n = d.current.nodes[i]
         let t = d.current.values[i]
         out.push("${n.name} ${n.parent} ${t.x} ${t.z} ${t.vx}\n")
     }
@@ -85,8 +101,13 @@ pub fn Document.save(d: Document, path: str) needs { std.sys.Fs } fails { std.sy
     std.sys.Fs.write_atomic(path, d.text())?
 }
 
-@derive(Copy, Eq)
-pub enum Command { Set { index: u64, value: Transform }, Undo, Redo, Step }
+pub enum Command {
+    Set { index: u64, value: Transform },
+    Add { parent: i64, name: str },
+    Reparent { index: u64, parent: i64 },
+    Delete { index: u64 },
+    Undo, Redo, Step,
+}
 
 /// Both interfaces use this transaction boundary. Rejections preserve redo.
 pub fn Document.apply(mut d: Document, command: Command) -> bool {
@@ -107,6 +128,27 @@ pub fn Document.apply(mut d: Document, command: Command) -> bool {
             if index >= d.count() || !valid(value) || d.current.values[index] == value { return false }
             d.past.push(d.current.clone())
             d.current.values[index] = value
+        }
+        .Add { parent, name } => {
+            if d.count() >= 256 || !valid_parent(d.count(), parent) || !available(d.nodes(), name) { return false }
+            d.past.push(d.current.clone())
+            d.current.nodes.push(Node { name: name.clone(), parent })
+            d.current.values.push(Transform { x: 0, z: 0, vx: 0 })
+        }
+        .Reparent { index, parent } => {
+            if index >= d.count() || !valid_parent(index, parent) || d.nodes()[index].parent == parent { return false }
+            d.past.push(d.current.clone())
+            d.current.nodes[index].parent = parent
+        }
+        .Delete { index } => {
+            if index >= d.count() || d.count() == 1 { return false }
+            for n in d.nodes() { if n.parent == index.to_i64() { return false } }
+            d.past.push(d.current.clone())
+            let _ = d.current.nodes.try_remove(index)
+            let _ = d.current.values.try_remove(index)
+            for n in mut d.current.nodes {
+                if n.parent > index.to_i64() { n.parent -= 1 }
+            }
         }
         .Step => {
             if d.current.tick >= std.u64.MAX - 1 { return false }

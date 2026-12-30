@@ -15,12 +15,18 @@ for pair in examples/arena/hall.scene,-71 examples/checkpoints/river.scene,-319 
     z=0
     vx=0
     if [[ "$scene" == editor/preview.scene ]]; then z=34; vx=2; fi
-    ./build/scenecli "$scene" set 1 "$x" "$z" "$vx" undo redo step > "$tmp/headless.scene"
+    count="$(awk 'END { print NR - 1 }' "$scene")"
+    ./build/scenecli "$scene" set 1 "$x" "$z" "$vx" undo redo step \
+        parent 1 -1 add 1 Node1 delete "$count" > "$tmp/headless.scene"
     cmp "$tmp/native.scene" "$tmp/headless.scene"
     ./build/scenecli "$tmp/native.scene" > "$tmp/roundtrip.scene"
     cmp "$tmp/native.scene" "$tmp/roundtrip.scene"
     if [[ "$scene" != editor/preview.scene ]]; then ./build/desktop-smoke "$tmp/native.scene"; fi
     if ./build/scenecli "$scene" set 1 500 0 0 > "$tmp/invalid.scene"; then exit 1; fi
+    test ! -s "$tmp/invalid.scene"
+    if ./build/scenecli "$scene" step add 0 Test delete 0 > "$tmp/invalid.scene"; then exit 1; fi
+    test ! -s "$tmp/invalid.scene"
+    if ./build/scenecli "$scene" parent 1 1 > "$tmp/invalid.scene"; then exit 1; fi
     test ! -s "$tmp/invalid.scene"
     echo "$scene: matching inspector and headless edits and reload"
 done

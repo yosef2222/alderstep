@@ -14,6 +14,23 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
             "step" => .Step
             "undo" => .Undo
             "redo" => .Redo
+            "add" => {
+                let parent = std.num.parse_i64(std.sys.Env.arg(i).unwrap_or("")) ?? -2
+                let name = std.sys.Env.arg(i + 1).unwrap_or("")
+                i += 2
+                .Add { parent, name: move name }
+            }
+            "parent" => {
+                let index = std.num.parse_u64(std.sys.Env.arg(i).unwrap_or("")) ?? std.u64.MAX
+                let parent = std.num.parse_i64(std.sys.Env.arg(i + 1).unwrap_or("")) ?? -2
+                i += 2
+                .Reparent { index, parent }
+            }
+            "delete" => {
+                let index = std.num.parse_u64(std.sys.Env.arg(i).unwrap_or("")) ?? std.u64.MAX
+                i += 1
+                .Delete { index }
+            }
             "set" => {
                 let index = std.num.parse_u64(std.sys.Env.arg(i).unwrap_or("")) ?? std.u64.MAX
                 let x = std.num.parse_i64(std.sys.Env.arg(i + 1).unwrap_or("")) ?? 999

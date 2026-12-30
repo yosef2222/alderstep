@@ -57,3 +57,9 @@ The full `bash tools/verify.sh` run passed in a clean Linux clone of `7e386ac` w
 ## Rematch and disconnect
 
 The follow-up passed 31 Linux workspace tests in native and release modes and 31 Windows VM tests. The six relay tests passed in the Linux VM as well. A rematch requires both votes after the knockout leaves the rollback window. It clears old history and keeps the clock monotonic. The live smoke test verified two hits, then simulated a disappearing UDP peer without sending a leave message. The host continued processing input and notified the remaining participant at tick 300. The TCP matrix and both original traces still matched.
+
+The complete suite passed in a clean clone of `186e289` with `BLOOD_NO_VERDICT_CACHE=1`, including all 31 tests in all three Linux execution modes.
+
+## Hierarchy editing
+
+The inspector and scenecli now share add, reparent and leaf deletion commands. The history includes parent links and aligned transform rows. Deleting a middle leaf repairs later indices. The 33-test workspace passed in VM, native and optimized native modes on Linux and in the Windows VM. Xvfb clicks added and deleted a child. The saved files for all three scenes matched headless edits including a parent change. Invalid batches wrote no output.
