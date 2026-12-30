@@ -49,3 +49,7 @@ The inspector uses a Blood button control and a single GLX context. A color text
 ## Live loopback duel
 
 `tools/live.py --check` under Xvfb started a headless UDP host and two GLX clients. Both reported the same final tick (145) and health (75 each) as the host. The server uses a monotonic clock, a 16-tick history and nonblocking input. The live packet uses 64-bit sequence numbers. A new snapshot can resynchronize a client after a missed update. The fixed TCP replay and live clients share the [relay](examples/relay/) code. The simulated impairment matrix passed again. `ldd build/host` showed libc and the Linux loader only. Live input, interpolation and prediction are scoped to localhost. Physical two-player input and public networking remain unverified.
+
+## Combined verification
+
+The full `bash tools/verify.sh` run passed in a clean Linux clone of `7e386ac` with the verification script copied in and the verdict cache disabled. This included ten isolated core tests, 30 tests in each of VM, native and optimized native execution, the TCP replay matrix, desktop and editor smoke tests, two rendered UDP clients and Chromium trace parity. The Windows compiler also passed all 30 VM tests. No GitHub Actions conclusion was available when these results were recorded.
