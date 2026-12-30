@@ -1,0 +1,119 @@
+namespace studio
+
+@derive(Copy)
+priv struct Inspector {
+    selected: u64 = 0,
+    field: u64 = 0,
+    playing: bool = false,
+}
+
+priv fn handle(mut ui: Inspector, mut d: editor.Document, key: u32) -> bool {
+    if key & desktop.UP != 0 && ui.selected > 0 { ui.selected -= 1 }
+    if key & desktop.DOWN != 0 && ui.selected + 1 < d.count() { ui.selected += 1 }
+    if key & desktop.SWITCH != 0 { ui.field = (ui.field + 1) % 3 }
+    if key & desktop.PAUSE != 0 { ui.playing = !ui.playing }
+    if key & desktop.UNDO != 0 { return d.apply(.Undo) }
+    if key & desktop.REDO != 0 { return d.apply(.Redo) }
+    if key & desktop.STEP != 0 { return d.apply(.Step) }
+    if key & (desktop.LEFT | desktop.RIGHT) == 0 { return true }
+    let delta: i64 = if key & desktop.LEFT != 0 { -1 } else { 1 }
+    let value = d.values()[ui.selected]
+    if ui.field == 0 { value.x += delta }
+    else if ui.field == 1 { value.z += delta }
+    else { value.vx += delta }
+    d.apply(.Set { index: ui.selected, value })
+}
+
+priv fn label(x: i32, y: i32, color: u32, message: str) needs { desktop.Window } {
+    desktop.Window.text(x, y, color, std.bytes.of_str(message))
+}
+
+priv fn draw(ui: Inspector, d: editor.Document, status: str) needs { desktop.Window } {
+    desktop.Window.begin(0x12202c, 90.0, 0.0, 670.0, 0.0)
+    desktop.Window.box(0.0, -6.0, 0.0, 740.0, 10.0, 392.0, 0x213a45)
+    for i in 0..15u64 {
+        desktop.Window.box(i.to_f32() * 50.0 - 350.0, 0.0, 0.0, 1.0, 1.0, 390.0, 0x35505a)
+    }
+    for i in 0..7u64 {
+        desktop.Window.box(0.0, 0.0, i.to_f32() * 50.0 - 150.0, 736.0, 1.0, 1.0, 0x35505a)
+    }
+    let mode = if ui.playing { "PLAYING" } else { "PAUSED" }
+    label(22, 28, 0xffcf81, "ALDERSTEP   /   SCENE     $mode     Tick ${d.tick()}     $status")
+    label(22, 60, 0x87d6c1, "HIERARCHY")
+    let first = (ui.selected / 18) * 18
+    for i in 0..d.count() {
+        let n = d.nodes()[i]
+        let t = d.values()[i]
+        let selected = i == ui.selected
+        let color: u32 = if selected { 0xffcf81 } else { 0x8bc2c3 }
+        let size = if selected { 26.0f32 } else { 16.0f32 }
+        desktop.Window.box(t.x.to_f32(), if selected { 32.0 } else { 12.0 },
+            t.z.to_f32(), size, 10.0, size, color)
+        if i >= first && i < first + 18 {
+            let prefix = if n.parent < 0 { "root" } else { "  #${n.parent} /" }
+            label(22, 86 + (i - first).to_i32() * 19, color, "$i  $prefix ${n.name}")
+        }
+    }
+    let t = d.values()[ui.selected]
+    let field = if ui.field == 0 { "X" } else if ui.field == 1 { "Z" } else { "VX" }
+    label(250, 60, 0xffcf81, "INSPECT   ${d.nodes()[ui.selected].name}     X ${t.x}    Z ${t.z}    VX ${t.vx}      Editing $field")
+    label(22, desktop.Window.height() - 42, 0xe9f0e9, "Up / Down  select     Tab  field     Left / Right  change     Z / Y  undo / redo")
+    label(22, desktop.Window.height() - 20, 0xe9f0e9, "P  play / pause     .  step     F2  save     Esc  quit")
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, editor.Invalid } {
+    let .Some(path) = std.sys.Env.arg(0) else {
+        std.sys.Stdio.eprintln("Pass a .scene path")
+        return 1
+    }
+    let smoke = std.sys.Env.arg(1).unwrap_or("") == "--smoke"
+    let d = editor.load(path)?
+    let ui = Inspector {}
+    provide { desktop.Window } {
+        if !desktop.Window.open(1200, 680) { return 2 }
+        defer desktop.Window.close()
+        if smoke {
+            for key in [desktop.DOWN, desktop.RIGHT, desktop.UNDO, desktop.REDO, desktop.STEP] {
+                if !handle(mut ui, mut d, key) { return 3 }
+            }
+            draw(ui, d, "Test")
+            if desktop.Window.pixels() < 15 { return 4 }
+            desktop.Window.present()
+            let .Some(output) = std.sys.Env.arg(2) else { return 5 }
+            d.save(output)?
+            return 0
+        }
+        let previous: u32 = 0
+        let status = "Loaded"
+        let last = desktop.Window.now_us()
+        let budget: u64 = 0
+        while true {
+            let keys = desktop.Window.poll()
+            if keys & desktop.QUIT != 0 { break }
+            let pressed = keys & (keys ^ previous)
+            previous = keys
+            let now = desktop.Window.now_us()
+            let delta = now - last
+            last = now
+            if pressed != 0 {
+                status = if handle(mut ui, mut d, pressed) { "Ready" } else { "Edit rejected" }
+            }
+            if ui.playing {
+                budget += (if delta > 150000 { 150000u64 } else { delta }) * 60
+                while budget >= 1000000 {
+                    if !d.apply(.Step) { ui.playing = false }
+                    budget -= 1000000
+                }
+            } else { budget = 0 }
+            if pressed & desktop.SAVE != 0 {
+                d.save(path)?
+                status = "Saved"
+            }
+            draw(ui, d, status)
+            desktop.Window.present()
+            desktop.Window.wait_us(12000)
+        }
+    }
+    0
+}

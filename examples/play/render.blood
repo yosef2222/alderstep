@@ -84,8 +84,8 @@ priv fn race(s: Session) needs { desktop.Window } {
     desktop.Window.begin(0x10232b, 90.0, 0.0, 560.0, 0.0)
     box(0.0, -5.0, 0.0, 730.0, 10.0, 380.0, 0x245150)
     for i in 0..4u64 {
-        let x = gate_x(i).to_f32()
-        let z = gate_z(i).to_f32()
+        let x = s.gate_x[i].to_f32()
+        let z = s.gate_z[i].to_f32()
         let c: u32 = if i < s.gates { 0x68b193 } else if i == s.gates { 0xffd579 } else { 0x87a5ac }
         box(x, 1.0, z, 3.0, 2.0, 80.0, c)
         box(x, 7.0, z + 46.0, 16.0, 14.0, 12.0, c)

@@ -1,9 +1,14 @@
 namespace play
 
-pub fn main() -> u8 {
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env }
+    fails { std.sys.IoError, std.Malformed, editor.Invalid } {
+    let session = Session {}
+    if std.sys.Env.arg(0) is .Some(path) {
+        let scene = editor.load(path)?
+        if !session.import_scene(scene) { return 2 }
+    }
     provide { desktop.Window } {
         if !desktop.Window.open(1080, 680) { return 1 }
-        let session = Session {}
         let previous = desktop.Window.now_us()
         let last: u32 = 0
         let pending: u32 = 0

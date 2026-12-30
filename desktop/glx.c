@@ -81,6 +81,9 @@ static uint32_t key_bit(KeySym k) {
     case XK_period: return 2048;
     case XK_q: return 4096;
     case XK_e: return 8192;
+    case XK_F2: return 16384;
+    case XK_z: return 32768;
+    case XK_y: return 65536;
     default: return 0;
     }
 }

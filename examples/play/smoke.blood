@@ -2,7 +2,7 @@ namespace play.smoke
 
 /// Exercise both contexts and both scenes with the real renderer and input mapping.
 priv fn trial(course: bool) -> u8 needs { desktop.Window } {
-    let s = play.Session {}
+    let s = play.Session.new()
     if course { s.controls(desktop.SWITCH) }
     if !desktop.Window.depth_probe() { return 2 }
     desktop.Window.resize(800, 540)
@@ -24,7 +24,7 @@ priv fn trial(course: bool) -> u8 needs { desktop.Window } {
         for i in 1..4u64 {
             let vertical = if i % 2 == 1 { desktop.DOWN } else { desktop.UP }
             for _ in 0..30u64 { s.step(vertical) }
-            while s.x <= play.gate_x(i) { s.step(desktop.RIGHT) }
+            while s.x <= s.gate_x[i] { s.step(desktop.RIGHT) }
         }
         if s.gates != 4 { return 8 }
     }
@@ -35,7 +35,19 @@ priv fn trial(course: bool) -> u8 needs { desktop.Window } {
     0
 }
 
-pub fn main() -> u8 {
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env }
+    fails { std.sys.IoError, std.Malformed, editor.Invalid } {
+    if std.sys.Env.arg(0) is .Some(path) {
+        let scene = editor.load(path)?
+        let s = play.Session.new()
+        if !s.import_scene(scene) { return 10 }
+        let original = scene.values()[1].x
+        s.step(desktop.RIGHT)
+        s.controls(desktop.RESET)
+        let actual = if s.course { s.x } else { s.bout.left.x }
+        if actual != original { return 11 }
+        return 0
+    }
     provide { desktop.Window } {
         for i in 0..2u64 {
             if !desktop.Window.open(640, 480) { return 1 }

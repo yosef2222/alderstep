@@ -96,6 +96,24 @@ On Linux with Blood 0.0.28, LLVM's `wasm-ld` and Chromium on PATH, run `python3 
 
 The TCP exchange uses a deterministic simulation clock. The 0, 60 and 120 ms round-trip settings, jitter and lost messages are modeled at 60 Hz. This tests rollback and convergence. It does not measure internet latency or provide an authenticated multiplayer service.
 
+## Edit a scene
+
+Run `bash tools/editor.sh` with the Linux desktop dependencies. It builds the inspector and command-line tool and compares their edits on temporary files. Try an edit on a copy.
+
+```sh
+cp examples/arena/hall.scene build/trial.scene
+./build/studio build/trial.scene
+./build/scenecli build/trial.scene
+./build/scenecli examples/arena/hall.scene set 1 -71 0 0 undo redo step > build/edited.scene
+./build/alderstep build/edited.scene
+```
+
+In the inspector use Up/Down to select a node, Tab to select X, Z or velocity X and Left/Right to adjust. Z/Y undo and redo. P plays or pauses the linear preview and period advances one tick. F2 saves the open file atomically. Escape exits without saving pending changes. Try [River Gates](examples/checkpoints/river.scene) with the same tools.
+
+The header is `alderstep 1 TICK`. Rows are `NAME PARENT X Z VX` with unique names, zero-based indices, parents before children and -1 for roots. Coordinates are absolute. The hierarchy groups nodes without inheriting transforms. `scenecli FILE` prints canonical state. Append `set INDEX X Z VX`, `step`, `undo` or `redo` in sequence. Invalid edits exit nonzero without writing partial output. Never redirect into the input file.
+
+The game reads initial fighter X positions from Hall or racer and gate X/Z positions from River. The preview clock and velocities are editor-only. A game can reject valid generic data, such as a course with unordered gates.
+
 ## Extend the project
 
 - **Engine developers** can start with [the library tests](engine/motion_tests.blood). The core has no platform capabilities or game dependencies.

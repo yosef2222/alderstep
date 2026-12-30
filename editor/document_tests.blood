@@ -1,0 +1,35 @@
+namespace editor
+
+test "canonical round trip, undo, redo and branching discard future states" {
+    let text = "alderstep 1 0\nRoot -1 0 0 0\nLeaf 0 20 1 -2\n"
+    let d = parse(text)?
+    assert d.text() == text
+    assert d.apply(.Step)
+    assert d.values()[1].x == 18 && d.tick() == 1
+    assert d.apply(.Undo) && d.text() == text
+    assert !d.apply(.Set { index: 1, value: Transform { x: 900, z: 0, vx: 0 } })
+    assert d.apply(.Redo) && d.values()[1].x == 18
+    assert d.apply(.Undo)
+    assert d.apply(.Set { index: 1, value: Transform { x: 24, z: 8, vx: 1 } })
+    assert !d.apply(.Redo)
+    assert parse(d.text())?.values()[1].x == 24
+}
+
+test "bad versions, invalid parents, duplicate names and malformed integers fail closed" {
+    for text in ["alderstep 2 0\na -1 0 0 0", "alderstep 1 0\na 0 0 0 0",
+        "alderstep 1 0\na -1 0 0 0\na 0 0 0 0", "alderstep 1 0\na -1 x 0 0"] {
+        let invalid = try {
+            let _ = parse(text)?
+            false
+        } catch { Invalid {} => true }
+        assert invalid
+    }
+}
+
+test "history is bounded and undo restores the entire tick" {
+    let d = parse("alderstep 1 0\na -1 345 0 6")?
+    for _ in 0..100u64 { assert d.apply(.Step) }
+    assert d.values()[0].x == 350
+    for _ in 0..64u64 { assert d.apply(.Undo) }
+    assert !d.apply(.Undo) && d.tick() == 36
+}

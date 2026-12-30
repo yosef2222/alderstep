@@ -33,3 +33,6 @@ pub const PAUSE: u32 = 1024
 pub const STEP: u32 = 2048
 pub const TURN_LEFT: u32 = 4096
 pub const TURN_RIGHT: u32 = 8192
+pub const SAVE: u32 = 16384
+pub const UNDO: u32 = 32768
+pub const REDO: u32 = 65536

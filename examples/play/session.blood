@@ -6,6 +6,12 @@ pub struct Session {
     pub x: i64 = -320,
     pub z: i64 = 0,
     pub gates: u64 = 0,
+    pub gate_x: [i64; 4] = [-210, -65, 80, 225],
+    pub gate_z: [i64; 4] = [-60, 60, -60, 60],
+    priv spawn_x: i64 = -320,
+    priv spawn_z: i64 = 0,
+    priv left_x: i64 = -72,
+    priv right_x: i64 = 72,
     pub yaw: f32 = -12.0,
     pub debug: bool = true,
     pub paused: bool = false,
@@ -13,8 +19,32 @@ pub struct Session {
     pub trace_age: u64 = 0,
 }
 
-pub fn gate_x(index: u64) -> i64 { -210 + index.to_i64() * 145 }
-pub fn gate_z(index: u64) -> i64 { if index % 2 == 0 { -60 } else { 60 } }
+pub fn Session.new() -> Session { Session {} }
+
+/// Game-specific constraints stay outside the generic inspector.
+pub fn Session.import_scene(mut s: Session, d: editor.Document) -> bool {
+    let n = d.nodes()
+    let v = d.values()
+    if n.len == 3 && n[0].name == "Hall" && n[1].name == "Pike" && n[2].name == "Sentry" {
+        if v[1].x < -320 || v[2].x > 320 || v[2].x - v[1].x < 32 { return false }
+        s.left_x = v[1].x
+        s.right_x = v[2].x
+        s.course = false
+    } else if n.len == 6 && n[0].name == "River" && n[1].name == "Racer" {
+        for i in 0..4u64 {
+            if n[i + 2].name != "Gate${i + 1}" || v[i + 2].x <= v[i + 1].x { return false }
+        }
+        s.spawn_x = v[1].x
+        s.spawn_z = v[1].z
+        for i in 0..4u64 {
+            s.gate_x[i] = v[i + 2].x
+            s.gate_z[i] = v[i + 2].z
+        }
+        s.course = true
+    } else { return false }
+    s.controls(desktop.RESET)
+    true
+}
 
 pub fn Session.controls(mut s: Session, pressed: u32) {
     if pressed & desktop.SWITCH != 0 { s.course = !s.course }
@@ -22,11 +52,13 @@ pub fn Session.controls(mut s: Session, pressed: u32) {
     if pressed & desktop.PAUSE != 0 { s.paused = !s.paused }
     if pressed & desktop.RESET != 0 {
         if s.course {
-            s.x = -320
-            s.z = 0
+            s.x = s.spawn_x
+            s.z = s.spawn_z
             s.gates = 0
         } else {
             s.bout = arena.Bout {}
+            s.bout.left.x = s.left_x
+            s.bout.right.x = s.right_x
             s.trace_age = 0
         }
     }
@@ -46,8 +78,8 @@ pub fn Session.step(mut s: Session, held: u32) {
         let start = s.x
         s.x = bounded(s.x + axis(held, desktop.LEFT, desktop.RIGHT) * 4, 350)
         s.z = bounded(s.z + axis(held, desktop.UP, desktop.DOWN) * 4, 174)
-        if s.gates < 4 && start < s.x && alderstep.crossed(start, s.x, gate_x(s.gates)) {
-            let dz = s.z - gate_z(s.gates)
+        if s.gates < 4 && start < s.x && alderstep.crossed(start, s.x, s.gate_x[s.gates]) {
+            let dz = s.z - s.gate_z[s.gates]
             if dz >= -40 && dz <= 40 { s.gates += 1 }
         }
         return

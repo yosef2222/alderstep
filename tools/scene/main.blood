@@ -1,0 +1,31 @@
+namespace scenecli
+
+/// Read a versioned document, apply an ordered batch and print canonical state.
+/// The caller can redirect output to a new file. Bad edits emit no partial state.
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, editor.Invalid } {
+    let .Some(path) = std.sys.Env.arg(0) else { return 1 }
+    let d = editor.load(path)?
+    let i: u64 = 1
+    while true {
+        let .Some(op) = std.sys.Env.arg(i) else { break }
+        i += 1
+        let cmd: editor.Command = match op {
+            "step" => .Step
+            "undo" => .Undo
+            "redo" => .Redo
+            "set" => {
+                let index = std.num.parse_u64(std.sys.Env.arg(i).unwrap_or("")) ?? std.u64.MAX
+                let x = std.num.parse_i64(std.sys.Env.arg(i + 1).unwrap_or("")) ?? 999
+                let z = std.num.parse_i64(std.sys.Env.arg(i + 2).unwrap_or("")) ?? 999
+                let vx = std.num.parse_i64(std.sys.Env.arg(i + 3).unwrap_or("")) ?? 999
+                i += 4
+                .Set { index, value: editor.Transform { x, z, vx } }
+            }
+            _ => { return 2 }
+        }
+        if !d.apply(cmd) { return 3 }
+    }
+    std.sys.Stdio.write_out(d.text())?
+    0
+}
