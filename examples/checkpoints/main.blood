@@ -1,0 +1,27 @@
+namespace checkpoints
+
+/// Score every gate passed while moving forward, including fast crossings.
+priv fn gates_passed(start: i64, finish: i64, gates: [i64]) -> u64 {
+    if finish <= start { return 0 }
+    let count: u64 = 0
+    for gate in gates {
+        if alderstep.crossed(start, finish, gate) { count += 1 }
+    }
+    count
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let m = alderstep.Motion.new()
+    let racer = m.add(0, 12)
+    let gates: [i64; 4] = [12, 39, 44, 77]
+    let total: u64 = 0
+    std.sys.Stdio.write_out("tick,start,finish,phase,events,total\n")?
+    for tick in 1..=8u64 {
+        let start = m.position(racer)
+        m.step()
+        let finish = m.position(racer)
+        let events = gates_passed(start, finish, gates)
+        total += events
+        std.sys.Stdio.write_out("$tick,$start,$finish,racing,$events,$total\n")?
+    }
+}

@@ -1,0 +1,9 @@
+tick,start,finish,phase,events,total
+1,0,12,racing,1,1
+2,12,24,racing,0,1
+3,24,36,racing,0,1
+4,36,48,racing,2,3
+5,48,60,racing,0,3
+6,60,72,racing,0,3
+7,72,84,racing,1,4
+8,84,96,racing,0,4

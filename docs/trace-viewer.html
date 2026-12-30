@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alderstep · Trace viewer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:24px;max-width:950px;background:#f6f5ee;color:#153832;font:16px/1.5 system-ui,sans-serif}
+header,section,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #c6d1c9;padding-bottom:18px}
+strong{font-size:19px;letter-spacing:-.5px}
+h1{font:normal clamp(34px,6vw,59px)/1.1 Georgia,serif;letter-spacing:-1.6px;margin:36px 0 12px}
+h2{font-size:20px;margin:0}
+p{margin:4px 0 14px;color:#49615a}
+button,.file{font:inherit;border:1px solid #c6d1c9;background:white;border-radius:7px;cursor:pointer;padding:8px 14px;color:inherit}
+.file{background:#154c40;color:white;border:0}
+button:hover{border-color:#154c40}
+button[aria-pressed=true]{background:#154c40;color:white}
+nav{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:12px 0 18px}
+nav button{padding:9px 0}
+article{background:#fff;border:1px solid #d6ddd4;border-radius:14px;padding:20px 24px;margin:12px 0}
+.track{height:5px;background:#dedfd6;border-radius:4px;margin:40px 8px 24px;position:relative}
+.track i,.track b,.track span{position:absolute}
+.track i{bottom:-5px;height:15px;width:2px;background:#556b68}
+.track i span{font:13px monospace;bottom:20px;transform:translateX(-50%)}
+.track b{height:9px;top:-2px;border-radius:10px;background:var(--ink)}
+.track i.active{background:var(--ink);color:var(--ink);width:4px}
+.track i.active span{font-weight:bold}
+output{color:var(--ink);font-weight:650}
+small,footer,section{font-size:14px;color:#526960}
+#status{margin:18px 0 8px;font-size:15px}
+#status.bad{color:#ae3c1a}
+#diff{white-space:pre-wrap;overflow-wrap:anywhere}
+input{position:absolute;opacity:0;width:1px;height:1px}
+.file:focus-within{outline:3px solid orange}
+footer{padding-top:12px}
+@media(max-width:540px){body{padding:15px}article{padding:15px}.track{margin-top:57px}.track i:nth-child(3) span{bottom:38px}}
+</style>
+<header><strong>Alderstep / Trace viewer</strong><div class="row"><button id="reset">Reset</button><label class="file">Compare CSV<input type="file" id="file" accept=".csv,text/csv"></label></div></header>
+<main>
+<h1>One step, two game rules</h1>
+<p>Choose a tick to compare how a sword and a racer move through the same interval.</p>
+<div id="status" role="status"></div><pre id="diff" hidden></pre>
+<section><strong id="step"></strong><span id="range"></span></section>
+<nav aria-label="Simulation tick"></nav>
+<article style="--ink:#b55224">
+<div class="row"><h2>Duel</h2><output id="hit"></output></div>
+<p>The target at 44 can be hit once during release, on ticks 3 through 5.</p>
+<div class="track" id="blade"></div><small id="duel"></small>
+</article>
+<article style="--ink:#087369">
+<div class="row"><h2>Checkpoint race</h2><output id="gates"></output></div>
+<p>Every gate crossed in the forward direction counts, including the endpoint.</p>
+<div class="track" id="racer"></div><small id="race"></small>
+</article>
+<footer>These diagrams show the expected traces. Compare one program’s CSV locally to check its output. Files stay on this device.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const gates=[12,39,44,77];
+function record(t,race){
+  const lo=12*(t-1),hi=12*t,phase=t<=2?'windup':t<=5?'release':'recovery';
+  const tally=x=>race?gates.filter(g=>g<=x).length:Number(x>=44);
+  return [t,lo,hi,race?'racing':phase,tally(hi)-tally(lo),tally(hi)];
+}
+function track(id,marks,lo,hi){
+  const root=el(id),bar=document.createElement('b');
+  bar.style.left=(lo/96*100)+'%';bar.style.width=(100/8)+'%';root.replaceChildren(bar);
+  for(const v of marks){
+    const pin=document.createElement('i'),label=document.createElement('span');
+    label.textContent=v;pin.append(label);pin.style.left=(v/96*100)+'%';
+    pin.className=lo<v&&v<=hi?'active':'';root.append(pin);
+  }
+}
+function draw(t){
+  const [,lo,hi,phase,n,sum]=record(t,false),r=record(t,true);
+  el('step').textContent='Tick '+t+' of 8';el('range').textContent=lo+' → '+hi+' units';
+  el('hit').textContent=n?'1 hit':'No hit';el('gates').textContent=r[4]+(r[4]===1?' gate':' gates');
+  el('duel').textContent='Phase · '+phase+'     /     Total hits · '+sum;
+  el('race').textContent='Gates passed · '+r[5]+' of 4';
+  track('blade',[44],lo,hi);track('racer',gates,lo,hi);
+  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===t-1)));
+}
+for(let t=1;t<=8;t++){
+  const b=document.createElement('button');b.textContent=t;b.onclick=()=>draw(t);document.querySelector('nav').append(b);
+}
+function report(text,detail=''){
+  el('status').textContent=text;el('status').className=detail?'bad':'';
+  el('diff').hidden=!detail;el('diff').textContent=detail;
+}
+function reset(){el('file').value='';report('Reference data · No executable output loaded');draw(4)}
+el('reset').onclick=reset;
+el('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    if(f.size>65536)throw Error('Choose a trace smaller than 64 KiB.');
+    const lines=(await f.text()).trimEnd().split(/\r?\n/);
+    if(lines.shift()!=='tick,start,finish,phase,events,total'||lines.length!==8)
+      throw Error('Expected the example CSV header and eight data rows.');
+    const race=lines.filter(x=>x.split(',')[3]==='racing').length>=4;
+    const label=race?'Checkpoint race':'Duel';
+    for(let i=0;i<8;i++){
+      const expected=record(i+1,race).join(',');
+      if(lines[i]!==expected){
+        draw(i+1);report(label+' · First difference at tick '+(i+1),'Expected  '+expected+'\nReceived  '+lines[i]);return;
+      }
+    }
+    report(label+' · All eight rows match the reference');
+  }catch(err){report('Could not compare this file',err.message)}
+};
+reset();
+</script>
+</html>

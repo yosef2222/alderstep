@@ -1,0 +1,6 @@
+Package {
+    name: "duel"
+    entry: "duel.main"
+    caps: [.Stdio]
+    deps: [Dep { name: "alderstep", caps: [] }]
+}

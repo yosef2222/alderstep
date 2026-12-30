@@ -1,0 +1,25 @@
+name: Reproducible bug
+description: Report a build failure, incorrect result or regression.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: system
+    attributes:
+      label: Environment
+      description: Include your OS, architecture, Blood version and repository revision.
+    validations:
+      required: true
+  - type: textarea
+    id: commands
+    attributes:
+      label: Minimal reproduction
+      description: Include commands and input. Remove secrets and personal paths.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Expected and observed results
+      description: For a trace mismatch, include the first differing tick and both rows.
+    validations:
+      required: true

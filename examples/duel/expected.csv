@@ -1,0 +1,9 @@
+tick,start,finish,phase,events,total
+1,0,12,windup,0,0
+2,12,24,windup,0,0
+3,24,36,release,0,0
+4,36,48,release,1,1
+5,48,60,release,0,1
+6,60,72,recovery,0,1
+7,72,84,recovery,0,1
+8,84,96,recovery,0,1

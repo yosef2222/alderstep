@@ -1,0 +1,14 @@
+namespace duel
+
+test "only ticks three through five can score" {
+    for tick in 1..=8u64 {
+        let active = tick >= 3 && tick <= 5
+        assert hit(tick, 36, 48, 44, false, false) == active
+    }
+}
+
+test "a guard or a previous hit prevents scoring" {
+    assert !hit(4, 36, 48, 44, true, false)
+    assert !hit(4, 48, 36, 44, false, true)
+    assert !hit(4, 36, 48, 49, false, false)
+}

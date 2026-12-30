@@ -1,0 +1,28 @@
+namespace alderstep
+
+test "a boundary belongs to its arrival tick" {
+    assert crossed(0, 12, 12)
+    assert !crossed(12, 24, 12)
+    assert crossed(24, 12, 12)
+    assert !crossed(12, 0, 12)
+    assert !crossed(12, 12, 12)
+}
+
+test "fast motion can cross an intermediate point in either direction" {
+    assert crossed(-30, 50, 0)
+    assert crossed(50, -30, 0)
+    assert !crossed(-30, 50, 51)
+    assert !crossed(50, -30, -31)
+}
+
+test "rows move independently across two ticks" {
+    let m = Motion.new()
+    let a = m.add(0, 12)
+    let b = m.add(9, -5)
+    let c = m.add(4, 0)
+    m.step()
+    m.step()
+    assert m.position(a) == 24
+    assert m.position(b) == -1
+    assert m.position(c) == 4
+}

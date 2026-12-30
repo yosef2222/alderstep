@@ -1,0 +1,38 @@
+name: Headless checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  traces:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Validate expected traces
+        run: python3 tools/check.py
+      - name: Install pinned Blood release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          name=blood-0.0.28-linux-x86_64.tar.gz
+          sha=6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b
+          curl --retry 3 -fsSL "https://github.com/anomalyco/blood/releases/download/v0.0.28/$name" -o "$name"
+          echo "$sha  $name" | sha256sum --check -
+          mkdir -p blood-sdk
+          tar -xzf "$name" -C blood-sdk
+          exe="$(find "$PWD/blood-sdk" -type f -name blood -executable -print -quit)"
+          test -n "$exe"
+          dirname "$exe" >> "$GITHUB_PATH"
+          clang --version
+      - name: Test Blood and compare both native programs to their expected traces
+        env:
+          BLOOD_TOOLCHAIN_AUTO: "0"
+        run: python3 tools/check.py --native

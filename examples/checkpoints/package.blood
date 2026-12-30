@@ -1,0 +1,6 @@
+Package {
+    name: "checkpoints"
+    entry: "checkpoints.main"
+    caps: [.Stdio]
+    deps: [Dep { name: "alderstep", caps: [] }]
+}

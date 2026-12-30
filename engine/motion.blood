@@ -1,0 +1,38 @@
+namespace alderstep
+
+/// Two dense columns for one-dimensional, integer motion.
+/// A row stays valid for this table's lifetime. Rows are append-only.
+pub struct Motion {
+    priv positions: Vec<i64>,
+    priv velocities: Vec<i64>,
+}
+
+pub fn Motion.new() -> Motion {
+    Motion { positions: [], velocities: [] }
+}
+
+/// Distance is measured in world units per simulation tick.
+pub fn Motion.add(mut m: Motion, position: i64, velocity: i64) -> u64 {
+    let row = m.positions.len()
+    m.positions.push(position)
+    m.velocities.push(velocity)
+    row
+}
+
+pub fn Motion.position(m: Motion, row: u64) -> i64 {
+    m.positions[row]
+}
+
+/// Advance every row one tick. Callers must keep positions in i64 range.
+pub fn Motion.step(mut m: Motion) {
+    for row in 0..m.positions.len() {
+        let delta = m.velocities[row]
+        m.positions[row] += delta
+    }
+}
+
+/// A marker belongs to the tick that arrives there. Excluding the departure
+/// point prevents counting a boundary twice on consecutive steps.
+pub fn crossed(start: i64, finish: i64, marker: i64) -> bool {
+    (start < marker && marker <= finish) || (start > marker && marker >= finish)
+}

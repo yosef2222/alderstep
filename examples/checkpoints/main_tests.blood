@@ -1,0 +1,11 @@
+namespace checkpoints
+
+test "a fast racer can pass several gates in one step" {
+    assert gates_passed(36, 48, [12, 39, 44, 77]) == 2
+}
+
+test "departures, rest and reverse motion score nothing" {
+    assert gates_passed(12, 24, [12]) == 0
+    assert gates_passed(12, 12, [12]) == 0
+    assert gates_passed(24, 0, [12]) == 0
+}
