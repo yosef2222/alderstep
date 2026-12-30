@@ -1,0 +1,27 @@
+namespace workshop
+
+test "a preview never writes gameplay state back to the document or reuses the last bout" {
+    let d = editor.parse("alderstep 1 4\nHall -1 0 0 0\nPike 0 -72 0 0\nSentry 0 72 0 0\n")?
+    let w = Workshop.new()
+    assert d.apply(.Set { index: 1, value: editor.Transform { x: -71, z: 0, vx: 0 } })
+    let edited = d.text()
+    w.toggle(d)
+    assert w.running && w.session.bout.left.x == -71
+    w.session.update(desktop.RIGHT, desktop.RIGHT, 50000)
+    assert w.session.bout.tick == 3 && w.session.bout.left.x != -71
+    w.toggle(d)
+    assert !w.running && d.text() == edited
+    assert d.apply(.Undo)
+    w.toggle(d)
+    assert w.running && w.session.bout.tick == 0 && w.session.bout.left.x == -72
+    w.toggle(d)
+    assert d.apply(.Redo) && d.text() == edited
+}
+
+test "a game-incompatible scene stays open for editing" {
+    let d = editor.parse("alderstep 1 0\nOrigin -1 0 0 0\n")?
+    let w = Workshop.new()
+    w.toggle(d)
+    assert !w.running && d.count() == 1
+    assert d.apply(.Add { parent: 0, name: "Child" })
+}

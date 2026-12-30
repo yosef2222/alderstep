@@ -1,4 +1,4 @@
-namespace play
+namespace scenes
 
 priv fn label(x: i32, y: i32, color: u32, message: str) needs { desktop.Window } {
     let bytes = std.bytes.of_str(message)

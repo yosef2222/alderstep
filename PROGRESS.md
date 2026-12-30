@@ -71,3 +71,9 @@ The UDP client now samples remote position on its own frame clock. A short gap i
 Under Xvfb both clients and host agreed on 75/75 health at tick 145. In the recovery test one process exited at tick 85 without leaving. A new process bound the same source port, regained the left role at tick 87, and landed a third hit. All three reported 75/50 at tick 145. A separate missing peer still timed out at tick 300. Loopback port reuse offers no authentication.
 
 The [live impairment harness](tools/delay.py) forwards real local datagrams with 45–75 ms of requested delay per direction. It drops input sequences divisible by 13 and snapshots divisible by 11, preserving the last state and leave message. Three repeated second-client restarts under Xvfb all regained the right seat at tick 87 and agreed on 50/75 at tick 145. Each run dropped 17–20 client datagrams and 26 snapshots. Socket scheduling changes the counts.
+
+## Workshop preview
+
+Both games now share the same fixed-step clock between play and preview. Blood rejected importing the game and studio executable packages directly because of their window service providers. The shared scene and inspector libraries instead receive the window from each entry point. The workshop requires no network capability.
+
+The native test edited a spawn, clicked Try scene, verified player movement, returned to the original document, undid the edit and compared the on-disk file. Both games passed under Xvfb. The generic studio and CLI still matched for all three documents. Linux VM, native and optimized native runs passed all 37 workspace tests without the verdict cache. Windows passed all 37 VM tests. Tests cover quick inputs, resets, pause, step, bounded catch-up and rejecting incompatible documents.

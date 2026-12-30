@@ -19,7 +19,7 @@ Open [the trace viewer](docs/trace-viewer.html) in a browser after downloading t
 
 The [motion table](engine/motion.blood) supports creation, removal and safe slot reuse. The headless examples share motion and point-crossing queries. Their scoring rules live in the games.
 
-The development workspace passes 34 tests on Linux x86-64 under WSL2 and 34 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
+The development workspace passes 37 tests on Linux x86-64 under WSL2 and 37 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
 
 See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 
@@ -131,6 +131,12 @@ The header is `alderstep 1 TICK`. Each scene has 1–256 rows of `NAME PARENT X 
 | `step`, `undo`, `redo` | Advance one tick or navigate the last 64 edits. |
 
 The game reads initial fighter X positions from Hall or racer and gate X/Z positions from River. The preview clock and velocities are editor-only. A game can reject valid generic data, such as a course with unordered gates.
+
+### Try unsaved edits
+
+After `bash tools/editor.sh`, run `./build/workshop build/trial.scene` on a copy of Hall or River. Select the second row, move it with Left/Right and click **Try scene** or press F5. The game starts at the edited spawn. Use P and period to pause and step. F5 returns to the paused inspector, where Z still undoes the original edit. Each preview starts a fresh game. Gameplay leaves the document and its saved file untouched.
+
+The [workshop example](examples/workshop/) connects the reusable [inspector](inspector/) to the [game scenes](examples/scenes/). The standalone studio remains independent of both games. A scene that fails the game's import checks stays open for editing.
 
 ## Watch and measure Tarnwatch
 

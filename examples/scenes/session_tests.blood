@@ -1,0 +1,19 @@
+namespace scenes
+
+test "a short input survives a sub-tick frame but not a reset or pause" {
+    let s = Session.new()
+    s.update(desktop.ACTION, desktop.ACTION, 5000)
+    assert s.bout.tick == 0
+    s.update(0, 0, 11667)
+    assert s.bout.tick == 1 && s.bout.left.swing == 1
+    s.update(0, desktop.ACTION, 5000)
+    s.update(0, desktop.RESET, 16667)
+    assert s.bout.tick == 1 && s.bout.left.swing == 0
+    s.update(0, desktop.ACTION, 5000)
+    s.update(0, desktop.PAUSE, 500000)
+    assert s.bout.tick == 1 && s.paused
+    s.update(0, desktop.STEP, 500000)
+    assert s.bout.tick == 2 && s.bout.left.swing == 0
+    s.update(0, desktop.PAUSE, 500000)
+    assert s.bout.tick == 11 && !s.paused && s.bout.left.swing == 0
+}

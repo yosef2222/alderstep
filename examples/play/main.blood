@@ -2,7 +2,7 @@ namespace play
 
 pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env }
     fails { std.sys.IoError, std.Malformed, editor.Invalid } {
-    let session = Session {}
+    let session = scenes.Session.new()
     if std.sys.Env.arg(0) is .Some(path) {
         let scene = editor.load(path)?
         if !session.import_scene(scene) { return 2 }
@@ -11,8 +11,6 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env }
         if !desktop.Window.open(1080, 680) { return 1 }
         let previous = desktop.Window.now_us()
         let last: u32 = 0
-        let pending: u32 = 0
-        let budget: u64 = 0
         while true {
             let now = desktop.Window.now_us()
             let elapsed = now - previous
@@ -21,22 +19,8 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env }
             if held & desktop.QUIT != 0 { break }
             let pressed = held & (held ^ last)
             last = held
-            session.controls(pressed)
-            if session.paused {
-                budget = 0
-                pending = 0
-                if pressed & desktop.STEP != 0 { session.step(held) }
-            } else {
-                // Accumulate in 1/60 microseconds. Bound catch-up after a stall.
-                pending = pending | (pressed & desktop.ACTION)
-                budget += (if elapsed > 150000 { 150000u64 } else { elapsed }) * 60
-                while budget >= 1000000 {
-                    session.step(held | pending)
-                    pending = 0
-                    budget -= 1000000
-                }
-            }
-            draw(session, elapsed)
+            session.update(held, pressed, elapsed)
+            scenes.draw(session, elapsed)
             desktop.Window.present()
             let spent = desktop.Window.now_us() - now
             if spent < 16667 { desktop.Window.wait_us(16667 - spent) }

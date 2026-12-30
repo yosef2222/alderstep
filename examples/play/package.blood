@@ -4,8 +4,7 @@ Package {
     caps: [.Fs, .Env, .Net, .Stdio]
     deps: [
         Dep { name: "desktop", caps: [], allow_ffi: true }
-        Dep { name: "arena", caps: [] }
-        Dep { name: "alderstep", caps: [] }
+        Dep { name: "scenes", caps: [.Fs], allow_ffi: true }
         Dep { name: "editor", caps: [.Fs] }
         Dep { name: "relay", caps: [.Net] }
     ]

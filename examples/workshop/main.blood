@@ -1,0 +1,99 @@
+namespace workshop
+
+/// This example owns the binding between two games and the generic inspector.
+/// The document and its undo stack are never passed to the game for mutation.
+pub struct Workshop {
+    inspector: inspector.Inspector,
+    session: scenes.Session,
+    running: bool = false,
+}
+
+pub fn Workshop.new() -> Workshop {
+    Workshop { inspector: inspector.Inspector.new(), session: scenes.Session.new() }
+}
+
+pub fn Workshop.toggle(mut w: Workshop, d: editor.Document) {
+    if w.running {
+        w.running = false
+        w.inspector.pause("Returned from game")
+        return
+    }
+    let session = scenes.Session.new()
+    if !session.import_scene(d) {
+        w.inspector.pause("Game needs a valid Hall or River scene")
+        return
+    }
+    w.session = move session
+    w.inspector.pause("Game preview")
+    w.running = true
+}
+
+priv fn button(running: bool) -> desktop.Button needs { desktop.Window } {
+    desktop.Button { x: desktop.Window.width() - 150, y: desktop.Window.height() - 40,
+        width: 130, caption: if running { "F5  Return" } else { "F5  Try scene" }, action: desktop.PREVIEW }
+}
+
+priv fn Workshop.frame(mut w: Workshop, mut d: editor.Document, path: str, held: u32, pressed: u32, elapsed: u64)
+    -> bool needs { desktop.Window, std.sys.Fs } fails { std.sys.IoError } {
+    let toggle = pressed & desktop.PREVIEW != 0 ||
+        button(w.running).hit(desktop.Window.click_x(), desktop.Window.click_y())
+    if toggle { w.toggle(d) }
+    if w.running {
+        if !toggle { w.session.update(held, pressed, elapsed) }
+        scenes.draw(w.session, elapsed)
+    } else {
+        let keys = if toggle { 0u32 } else { pressed }
+        if !w.inspector.frame(mut d, path, keys, elapsed)? { return false }
+    }
+    button(w.running).draw(w.running)
+    true
+}
+
+priv fn smoke(mut w: Workshop, mut d: editor.Document, path: str) -> u8
+    needs { desktop.Window, std.sys.Fs } fails { std.sys.IoError } {
+    let original = d.text()
+    if !w.frame(mut d, path, 0, desktop.DOWN, 0)? { return 3 }
+    if !w.frame(mut d, path, 0, desktop.RIGHT, 0)? { return 4 }
+    let edited = d.text()
+    if edited == original { return 5 }
+    desktop.Window.test_click(desktop.Window.width() - 90, desktop.Window.height() - 30)
+    let _ = desktop.Window.poll()
+    if !w.frame(mut d, path, 0, 0, 0)? || !w.running { return 6 }
+    if desktop.Window.pixels() < 15 { return 7 }
+    desktop.Window.present()
+    let _ = desktop.Window.poll()
+    let spawn = d.values()[1].x
+    if (if w.session.course { w.session.x } else { w.session.bout.left.x }) != spawn { return 8 }
+    if !w.frame(mut d, path, desktop.RIGHT, desktop.RIGHT, 50000)? { return 9 }
+    if (if w.session.course { w.session.x } else { w.session.bout.left.x }) == spawn { return 10 }
+    if !w.frame(mut d, path, 0, desktop.PREVIEW, 0)? || w.running || d.text() != edited { return 11 }
+    if !w.frame(mut d, path, 0, desktop.UNDO, 0)? || d.text() != original { return 12 }
+    if desktop.Window.rgb(225, 93) != 0x182f3a { return 13 }
+    0
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env }
+    fails { std.sys.IoError, std.Malformed, editor.Invalid } {
+    let .Some(path) = std.sys.Env.arg(0) else { return 1 }
+    let d = editor.load(path)?
+    let w = Workshop.new()
+    provide { desktop.Window } {
+        if !desktop.Window.open(1200, 680) { return 2 }
+        defer desktop.Window.close()
+        if std.sys.Env.arg(1).unwrap_or("") == "--smoke" { return smoke(mut w, mut d, path)? }
+        let last = desktop.Window.now_us()
+        let previous: u32 = 0
+        while true {
+            let now = desktop.Window.now_us()
+            let held = desktop.Window.poll()
+            if held & desktop.QUIT != 0 { break }
+            if !w.frame(mut d, path, held, held & (held ^ previous), now - last)? { return 3 }
+            previous = held
+            last = now
+            desktop.Window.present()
+            let spent = desktop.Window.now_us() - now
+            if spent < 16667 { desktop.Window.wait_us(16667 - spent) }
+        }
+    }
+    0
+}

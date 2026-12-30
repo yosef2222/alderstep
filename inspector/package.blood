@@ -1,0 +1,8 @@
+Package {
+    name: "inspector"
+    caps: [.Fs]
+    deps: [
+        Dep { name: "editor", caps: [.Fs] }
+        Dep { name: "desktop", caps: [], allow_ffi: true }
+    ]
+}

@@ -1,4 +1,4 @@
-namespace play
+namespace scenes
 
 pub struct Session {
     pub bout: arena.Bout = arena.Bout {},
@@ -17,6 +17,8 @@ pub struct Session {
     pub yaw: f32 = -12.0,
     pub debug: bool = true,
     pub paused: bool = false,
+    priv budget: u64 = 0,
+    priv pending: u32 = 0,
     pub last_trace: arena.Trace = arena.Trace {},
     pub trace_age: u64 = 0,
 }
@@ -49,6 +51,10 @@ pub fn Session.import_scene(mut s: Session, d: editor.Document) -> bool {
 }
 
 pub fn Session.controls(mut s: Session, pressed: u32) {
+    if pressed & (desktop.SWITCH | desktop.RESET) != 0 {
+        s.budget = 0
+        s.pending = 0
+    }
     if pressed & desktop.SWITCH != 0 { s.course = !s.course }
     if pressed & desktop.DEBUG != 0 { s.debug = !s.debug }
     if pressed & desktop.PAUSE != 0 { s.paused = !s.paused }
@@ -63,6 +69,25 @@ pub fn Session.controls(mut s: Session, pressed: u32) {
             s.bout.right.x = s.right_x
             s.trace_age = 0
         }
+    }
+}
+
+/// Share the same input latch and fixed step between the game and its preview.
+pub fn Session.update(mut s: Session, held: u32, pressed: u32, elapsed: u64) {
+    s.controls(pressed)
+    if s.paused {
+        s.budget = 0
+        s.pending = 0
+        if pressed & desktop.STEP != 0 { s.step(held) }
+        return
+    }
+    // Accumulate in 1/60 microseconds. Bound catch-up after a stall.
+    s.pending = s.pending | (pressed & desktop.ACTION)
+    s.budget += (if elapsed > 150000 { 150000u64 } else { elapsed }) * 60
+    while s.budget >= 1000000 {
+        s.step(held | s.pending)
+        s.pending = 0
+        s.budget -= 1000000
     }
 }
 

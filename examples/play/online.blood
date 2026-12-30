@@ -12,7 +12,7 @@ priv fn input(keys: u32, right: bool) -> u8 {
 
 priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, mode: str) -> u8
     needs { desktop.Window, std.sys.Net, std.sys.Stdio } fails { std.sys.IoError } {
-    let session = play.Session.new()
+    let session = scenes.Session.new()
     session.online = true
     let replica = relay.Replica.new()
     let last = desktop.Window.now_us()
@@ -82,7 +82,7 @@ priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, mode: str) -> u8
             let remote = replica.remote_x(now - received)
             if session.right { session.bout.left.x = remote }
             else { session.bout.right.x = remote }
-            play.draw(session, now - frame)
+            scenes.draw(session, now - frame)
             if wants_rematch {
                 desktop.Window.text(22, 118, 0xffcf81, "Ready    /    Waiting for a rematch")
             }

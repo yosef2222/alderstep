@@ -1,0 +1,10 @@
+Package {
+    name: "scenes"
+    caps: [.Fs]
+    deps: [
+        Dep { name: "desktop", caps: [], allow_ffi: true }
+        Dep { name: "arena", caps: [] }
+        Dep { name: "alderstep", caps: [] }
+        Dep { name: "editor", caps: [.Fs] }
+    ]
+}

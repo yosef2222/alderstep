@@ -1,0 +1,11 @@
+Package {
+    name: "workshop"
+    entry: "workshop.main"
+    caps: [.Fs, .Env]
+    deps: [
+        Dep { name: "desktop", caps: [], allow_ffi: true }
+        Dep { name: "editor", caps: [.Fs] }
+        Dep { name: "inspector", caps: [.Fs], allow_ffi: true }
+        Dep { name: "scenes", caps: [.Fs], allow_ffi: true }
+    ]
+}

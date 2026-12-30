@@ -96,6 +96,7 @@ static uint32_t key_bit(KeySym k) {
     case XK_F2: return 16384;
     case XK_z: return 32768;
     case XK_y: return 65536;
+    case XK_F5: return 131072;
     default: return 0;
     }
 }

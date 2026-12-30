@@ -1,0 +1,187 @@
+namespace inspector
+
+priv const ADD_CHILD: u32 = 262144
+priv const DELETE_LEAF: u32 = 524288
+
+pub struct Inspector {
+    priv selected: u64 = 0,
+    priv field: u64 = 0,
+    priv playing: bool = false,
+    priv budget: u64 = 0,
+    priv status: str = "Loaded",
+}
+
+pub fn Inspector.new() -> Inspector { Inspector {} }
+
+pub fn Inspector.pause(mut ui: Inspector, status: str) {
+    ui.playing = false
+    ui.budget = 0
+    ui.status = status.clone()
+}
+
+priv fn handle(mut ui: Inspector, mut d: editor.Document, key: u32) -> bool {
+    if key & desktop.UP != 0 && ui.selected > 0 { ui.selected -= 1 }
+    if key & desktop.DOWN != 0 && ui.selected + 1 < d.count() { ui.selected += 1 }
+    if key & desktop.SWITCH != 0 { ui.field = (ui.field + 1) % 4 }
+    if key & desktop.PAUSE != 0 { ui.playing = !ui.playing }
+    if key & ADD_CHILD != 0 {
+        if !d.apply(.Add { parent: ui.selected.to_i64(), name: d.next_name() }) { return false }
+        ui.selected = d.count() - 1
+        ui.field = 0
+        return true
+    }
+    if key & (desktop.UNDO | desktop.REDO | DELETE_LEAF) != 0 {
+        let cmd: editor.Command = if key & desktop.UNDO != 0 { .Undo }
+            else if key & desktop.REDO != 0 { .Redo }
+            else { .Delete { index: ui.selected } }
+        if !d.apply(cmd) { return false }
+        if ui.selected >= d.count() { ui.selected = d.count() - 1 }
+        return true
+    }
+    if key & desktop.STEP != 0 { return d.apply(.Step) }
+    if key & (desktop.LEFT | desktop.RIGHT) == 0 { return true }
+    let delta: i64 = if key & desktop.LEFT != 0 { -1 } else { 1 }
+    if ui.field == 3 {
+        return d.apply(.Reparent { index: ui.selected, parent: d.nodes()[ui.selected].parent + delta })
+    }
+    let value = d.values()[ui.selected]
+    if ui.field == 0 { value.x += delta }
+    else if ui.field == 1 { value.z += delta }
+    else { value.vx += delta }
+    d.apply(.Set { index: ui.selected, value })
+}
+
+priv fn label(x: i32, y: i32, color: u32, message: str) needs { desktop.Window } {
+    desktop.Window.text(x, y, color, std.bytes.of_str(message))
+}
+
+priv fn toolbar(playing: bool) -> [desktop.Button; 7] {
+    [
+        desktop.Button { x: 222, y: 12, width: 70, caption: if playing { "Pause" } else { "Play" }, action: desktop.PAUSE },
+        desktop.Button { x: 300, y: 12, width: 70, caption: "Step", action: desktop.STEP },
+        desktop.Button { x: 378, y: 12, width: 70, caption: "Undo", action: desktop.UNDO },
+        desktop.Button { x: 456, y: 12, width: 70, caption: "Redo", action: desktop.REDO },
+        desktop.Button { x: 534, y: 12, width: 70, caption: "Save", action: desktop.SAVE },
+        desktop.Button { x: 12, y: 388, width: 96, caption: "Add child", action: ADD_CHILD },
+        desktop.Button { x: 114, y: 388, width: 96, caption: "Delete", action: DELETE_LEAF },
+    ]
+}
+
+priv fn pointer(mut ui: Inspector, d: editor.Document) -> u32 needs { desktop.Window } {
+    let x = desktop.Window.click_x()
+    let y = desktop.Window.click_y()
+    for button in toolbar(ui.playing) {
+        if button.hit(x, y) { return button.action }
+    }
+    if x >= 12 && x < 210 && y >= 72 && y < 72 + 16 * 19 {
+        let index = (ui.selected / 16) * 16 + ((y - 72) / 19).to_u64()
+        if index < d.count() { ui.selected = index }
+    }
+    0
+}
+
+priv fn draw(ui: Inspector, d: editor.Document, status: str) -> bool needs { desktop.Window } {
+    let w = desktop.Window.width() - 244
+    let h = desktop.Window.height() - 164
+    if !desktop.Window.target(w, h) { return false }
+    desktop.Window.begin(0x182f3a, 90.0, 0.0, 510.0, 0.0)
+    desktop.Window.box(0.0, -6.0, 0.0, 740.0, 10.0, 392.0, 0x213a45)
+    for i in 0..15u64 {
+        desktop.Window.box(i.to_f32() * 50.0 - 350.0, 0.0, 0.0, 1.0, 1.0, 390.0, 0x35505a)
+    }
+    for i in 0..7u64 {
+        desktop.Window.box(0.0, 0.0, i.to_f32() * 50.0 - 150.0, 736.0, 1.0, 1.0, 0x35505a)
+    }
+    for i in 0..d.count() {
+        let t = d.values()[i]
+        let selected = i == ui.selected
+        let color: u32 = if selected { 0xffcf81 } else { 0x8bc2c3 }
+        let size = if selected { 26.0f32 } else { 16.0f32 }
+        desktop.Window.box(t.x.to_f32(), if selected { 32.0 } else { 12.0 },
+            t.z.to_f32(), size, 10.0, size, color)
+    }
+    desktop.Window.composite(222, 90, 0x12202c)
+    for button in toolbar(ui.playing) {
+        button.draw(button.action == desktop.PAUSE && ui.playing)
+    }
+    label(22, 28, 0xffcf81, "ALDERSTEP   /   SCENE")
+    label(620, 29, 0xe9f0e9, "Tick ${d.tick()}     $status")
+    label(22, 60, 0x87d6c1, "HIERARCHY")
+    let first = (ui.selected / 16) * 16
+    for i in first..d.count() {
+        if i >= first + 16 { break }
+        let n = d.nodes()[i]
+        let prefix = if n.parent < 0 { "root" } else { "  #${n.parent} /" }
+        let y = 72 + (i - first).to_i32() * 19
+        if i == ui.selected { desktop.Window.rect(12, y, 198, 19, 0x254652) }
+        label(22, y + 14, if i == ui.selected { 0xffcf81 } else { 0x8bc2c3 }, "$i  $prefix ${n.name}")
+    }
+    let t = d.values()[ui.selected]
+    let n = d.nodes()[ui.selected]
+    let field = if ui.field == 0 { "X" } else if ui.field == 1 { "Z" } else if ui.field == 2 { "VX" } else { "Parent" }
+    label(222, 60, 0xffcf81, "Editing $field    X ${t.x}    Z ${t.z}    VX ${t.vx}    Parent ${n.parent}    ${n.name}")
+    label(22, desktop.Window.height() - 42, 0xe9f0e9, "Up / Down  select     Tab  field     Left / Right  change     Z / Y  undo / redo")
+    label(22, desktop.Window.height() - 20, 0xe9f0e9, "P  play / pause     .  step     F2  save     Esc  quit")
+    true
+}
+
+/// A client can embed the inspector in its own window and suspend the
+/// document clock while a game runs against a separate copy of the scene.
+pub fn Inspector.frame(mut ui: Inspector, mut d: editor.Document, path: str, keys: u32, delta: u64)
+    -> bool needs { desktop.Window, std.sys.Fs } fails { std.sys.IoError } {
+    let pressed = keys | pointer(mut ui, d)
+    if pressed != 0 {
+        ui.status = if handle(mut ui, mut d, pressed) { "Ready" } else { "Edit rejected" }
+    }
+    if ui.playing {
+        ui.budget += (if delta > 150000 { 150000u64 } else { delta }) * 60
+        while ui.budget >= 1000000 {
+            if !d.apply(.Step) {
+                ui.pause("Tick limit reached")
+                break
+            }
+            ui.budget -= 1000000
+        }
+    } else { ui.budget = 0 }
+    if pressed & desktop.SAVE != 0 {
+        d.save(path)?
+        ui.status = "Saved"
+    }
+    draw(ui, d, ui.status)
+}
+
+pub fn Inspector.smoke(mut ui: Inspector, mut d: editor.Document) -> u8 needs { desktop.Window } {
+    desktop.Window.begin(0x12202c, 0.0, 0.0, 1.0, 0.0)
+    toolbar(false)[0].draw(true)
+    if desktop.Window.rgb(224, 14) != 0xffcf81 { return 6 }
+    if !draw(ui, d, "Loaded") { return 7 }
+    desktop.Window.present()
+    desktop.Window.resize(980, 600)
+    let _ = desktop.Window.poll()
+    if desktop.Window.width() != 980 || desktop.Window.height() != 600 { return 8 }
+    desktop.Window.test_click(45, 99)
+    let _ = desktop.Window.poll()
+    let _ = pointer(mut ui, d)
+    if ui.selected != 1 || !handle(mut ui, mut d, desktop.RIGHT) { return 3 }
+    for x in [390i32, 465, 305] {
+        desktop.Window.test_click(x, 20)
+        let _ = desktop.Window.poll()
+        let action = pointer(mut ui, d)
+        if action == 0 || !handle(mut ui, mut d, action) { return 3 }
+    }
+    for _ in 0..3u64 { if !handle(mut ui, mut d, desktop.SWITCH) { return 10 } }
+    if !handle(mut ui, mut d, desktop.LEFT) || d.nodes()[1].parent != -1 { return 11 }
+    let count = d.count()
+    for x in [45i32, 144] {
+        desktop.Window.test_click(x, 400)
+        let _ = desktop.Window.poll()
+        let action = pointer(mut ui, d)
+        if action == 0 || !handle(mut ui, mut d, action) { return 12 }
+        if x == 45 && (ui.selected != count || d.nodes()[count].parent != 1) { return 13 }
+    }
+    if d.count() != count || ui.selected >= count { return 14 }
+    if !draw(ui, d, "Test") || desktop.Window.rgb(225, 93) != 0x182f3a { return 9 }
+    if desktop.Window.pixels() < 15 { return 4 }
+    desktop.Window.present()
+    0
+}
