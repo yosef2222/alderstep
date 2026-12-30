@@ -11,6 +11,26 @@ priv struct Frame {
 pub struct Server {
     world: arena.Bout = arena.Bout {},
     history: Vec<Frame> = [],
+    priv ready: [bool; 2] = [false, false],
+}
+
+pub fn Server.new() -> Server { Server {} }
+
+/// A rematch is irreversible. Only accept votes after the knockout has
+/// aged out of rollback, with a unique, current-round input per voter.
+pub fn vote(mut s: Server, right: bool, seq: u64) -> bool {
+    if s.history.len() < 16 { return false }
+    let oldest = s.history[0].before
+    if oldest.left.health > 0 && oldest.right.health > 0 { return false }
+    if !submit(mut s, right, seq, 0, 0) { return false }
+    s.ready[if right { 1u64 } else { 0u64 }] = true
+    if s.ready[0] && s.ready[1] {
+        let tick = s.world.tick
+        s.world = arena.Bout { tick }
+        s.history.clear()
+        s.ready = [false, false]
+    }
+    true
 }
 
 priv fn intent(bits: u8) -> arena.Input {

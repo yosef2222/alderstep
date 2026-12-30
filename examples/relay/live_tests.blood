@@ -26,3 +26,23 @@ test "live prediction can resync after a dropped snapshot and ignores late state
     local_input(mut c, false, 1)
     assert c.world.tick == 21 && c.world.left.x == -69
 }
+
+test "rematch needs two votes after the knock-out leaves history and isolates stale packets" {
+    let s = Server.new()
+    s.world.left.health = 0
+    for _ in 0..15u64 { begin_tick(mut s) }
+    assert !accept_input(mut s, false, input_packet(15, REMATCH))
+    begin_tick(mut s)
+    let ready = input_packet(16, REMATCH)
+    assert accept_input(mut s, false, ready)
+    assert !accept_input(mut s, false, ready)
+    assert s.world.left.health == 0
+    assert accept_input(mut s, true, ready)
+    assert s.world.tick == 16 && s.world.left.health == 100
+    assert s.history.len() == 0
+    begin_tick(mut s)
+    assert !accept_input(mut s, false, input_packet(16, 4))
+    assert !accept_input(mut s, true, ready)
+    assert accept_input(mut s, false, input_packet(17, 1))
+    assert s.world.left.swing == 0 && s.world.left.x == -69
+}

@@ -14,7 +14,7 @@ pub fn main() -> u8 needs { std.sys.Net, std.sys.Stdio, std.sys.Clock, std.sys.E
     let start = std.sys.Clock.now()
     let seen: [u64; 2] = [start, start]
     let next = start
-    let s = relay.Server {}
+    let s = relay.Server.new()
     let quit = false
     while !quit {
         let now = std.sys.Clock.now()
@@ -34,11 +34,13 @@ pub fn main() -> u8 needs { std.sys.Net, std.sys.Stdio, std.sys.Clock, std.sys.E
                 }
                 continue
             }
-            if peers.len() != 2 || !peers.contains(packet.peer) { continue }
+            if !peers.contains(packet.peer) { continue }
             if packet.data.len() == 1 && packet.data[0] == relay.LEAVE {
+                if peers.len() == 1 { return 0 }
                 quit = true
                 break
             }
+            if peers.len() != 2 { continue }
             let right = peers[1] == packet.peer
             if relay.accept_input(mut s, right, packet.data) {
                 seen[if right { 1u64 } else { 0u64 }] = now

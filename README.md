@@ -19,7 +19,7 @@ Open [the trace viewer](docs/trace-viewer.html) in a browser after downloading t
 
 The [motion table](engine/motion.blood) supports creation, removal and safe slot reuse. The headless examples share motion and point-crossing queries. Their scoring rules live in the games.
 
-The development workspace passes 30 tests on Linux x86-64 under WSL2 and 30 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
+The development workspace passes 31 tests on Linux x86-64 under WSL2 and 31 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
 
 See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 
@@ -94,7 +94,7 @@ On Linux with Blood 0.0.28, LLVM's `wasm-ld` and Chromium on PATH, run `python3 
 
 ## Run a live local duel
 
-On Linux with the desktop dependencies and an X display, run `python3 tools/live.py`. The launcher starts a dedicated host and two windows. The focused window receives A/D, Space and Shift. Switch focus to control the other player. Escape leaves the match. The host listens only on IPv4 loopback, pairs the first two participants by source address and sends snapshots at a target of 60 Hz. The lobby expires after 30 seconds. Once play starts the host ends the match after five seconds without input from either player.
+On Linux with the desktop dependencies and an X display, run `python3 tools/live.py`. The launcher starts a dedicated host and two windows. The focused window receives A/D, Space and Shift. Switch focus to control the other player. After a knockout, press R in both windows to request a rematch. Escape leaves the match. The host listens only on IPv4 loopback, pairs the first two participants by source address and sends snapshots at a target of 60 Hz. The lobby expires after 30 seconds. Once play starts the host ends the match when a player stops sending input for five seconds.
 
 The local UDP demo has no authentication or internet matchmaking. For a reproducible test run `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24 -noreset' python3 tools/live.py --check`. The test expects one hit from each player and checks both clients against the server.
 

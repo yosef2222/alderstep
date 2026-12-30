@@ -21,6 +21,7 @@ priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, smoke: bool) -> u8
     let pending: u32 = 0
     let frame = last
     let leave = false
+    let wants_rematch = false
     while !leave {
         let now = desktop.Window.now_us()
         let keys = desktop.Window.poll()
@@ -29,6 +30,9 @@ priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, smoke: bool) -> u8
             break
         }
         pending = pending | (keys & desktop.ACTION)
+        if replica.world.left.health == 0 || replica.world.right.health == 0 {
+            if keys & desktop.RESET != 0 { wants_rematch = true }
+        } else { wants_rematch = false }
         let updated = false
         for _ in 0..32u64 {
             let .Some(packet) = relay.poll(fd)? else { break }
@@ -59,6 +63,8 @@ priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, smoke: bool) -> u8
         if updated {
             let seq = replica.confirmed + 1
             let bits = input(keys | pending, session.right)
+            if replica.world.left.health > 0 && replica.world.right.health > 0 { wants_rematch = false }
+            if wants_rematch { bits = relay.REMATCH }
             pending = 0
             if smoke {
                 let start: u64 = if session.right { 62 } else { 10 }
@@ -70,6 +76,9 @@ priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, smoke: bool) -> u8
             if session.right { session.bout.left.x = replica.visual_x }
             else { session.bout.right.x = replica.visual_x }
             play.draw(session, now - frame)
+            if wants_rematch {
+                desktop.Window.text(22, 118, 0xffcf81, "Ready    /    Waiting for a rematch")
+            }
             desktop.Window.present()
             frame = now
         }

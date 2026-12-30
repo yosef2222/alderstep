@@ -53,3 +53,7 @@ The inspector uses a Blood button control and a single GLX context. A color text
 ## Combined verification
 
 The full `bash tools/verify.sh` run passed in a clean Linux clone of `7e386ac` with the verification script copied in and the verdict cache disabled. This included ten isolated core tests, 30 tests in each of VM, native and optimized native execution, the TCP replay matrix, desktop and editor smoke tests, two rendered UDP clients and Chromium trace parity. The Windows compiler also passed all 30 VM tests. No GitHub Actions conclusion was available when these results were recorded.
+
+## Rematch and disconnect
+
+The follow-up passed 31 Linux workspace tests in native and release modes and 31 Windows VM tests. The six relay tests passed in the Linux VM as well. A rematch requires both votes after the knockout leaves the rollback window. It clears old history and keeps the clock monotonic. The live smoke test verified two hits, then simulated a disappearing UDP peer without sending a leave message. The host continued processing input and notified the remaining participant at tick 300. The TCP matrix and both original traces still matched.

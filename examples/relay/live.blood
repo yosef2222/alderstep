@@ -4,6 +4,7 @@ namespace relay
 /// messages are disjoint from nine-byte inputs and 25-byte state snapshots.
 pub const JOIN: u8 = 65
 pub const LEAVE: u8 = 66
+pub const REMATCH: u8 = 16
 
 pub struct Datagram {
     pub peer: std.sys.SocketAddr,
@@ -34,6 +35,7 @@ priv fn sequence(bytes: [u8]) -> u64 {
 
 pub fn accept_input(mut s: Server, right: bool, bytes: [u8]) -> bool {
     if bytes.len != 9 { return false }
+    if bytes[8] == REMATCH { return vote(mut s, right, sequence(bytes)) }
     submit(mut s, right, sequence(bytes), bytes[8], 0)
 }
 

@@ -36,7 +36,7 @@ priv fn server(mode: str) -> u8 needs { std.sys.Net, std.sys.Stdio } fails { std
     let b = std.sys.Net.accept(listener)?
     defer std.sys.Net.close_quiet(move b)
     std.sys.Net.send(b, [1u8])?
-    let s = relay.Server {}
+    let s = relay.Server.new()
     let packets: Vec<Packet> = []
     let snapshots: Vec<Vec<u8>> = []
     for tick in 1..=128u64 {
