@@ -1,0 +1,8 @@
+Package {
+    name: "desktop"
+    caps: []
+    ffi: Ffi {
+        symbols: ["ald_*"]
+        linux: Link { c_sources: ["glx.c"], libs: ["X11", "GL", "m"] }
+    }
+}

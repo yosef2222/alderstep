@@ -19,3 +19,7 @@ Local verification uses `blood check`, `blood test --engine vm`, `blood test --e
 ## Arena
 
 `blood test examples/arena --engine native` and the VM equivalent passed five combat tests. The 19-test workspace passed with the original traces. The game owns a lane-based ash pike duel, guard timing, stamina, mirrored sweeps, hit reactions, simultaneous contact resolution and opponent inputs. This is separate from the minimal eight-tick duel fixture.
+
+## Linux desktop
+
+`bash tools/desktop.sh` built the interactive client and passed the GLX smoke check under Xvfb with Mesa software rendering. A first run on a resetting virtual display failed on window creation. Keeping the X server alive with `-noreset` allowed repeated close and reopen cycles. The test resizes each window, reads a near triangle in front of a later far triangle, checks pixels from both scenes, verifies a hit and finishes all four gates. It exercises X11 close events. The interactive frame was also inspected at 1080 by 680. Input tests use mapped flags. Physical keyboard, hardware GPU, Windows, macOS and the separate Blood UI package remain unverified. The frame readout is elapsed wall time, not a performance benchmark.

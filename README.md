@@ -73,6 +73,19 @@ blood run checkpoints.main > checkpoints.csv
 
 In the viewer, choose one of those files. For the expected results, see [duel](examples/duel/expected.csv) and [checkpoints](examples/checkpoints/expected.csv). Tick 1 starts at zero. Each row covers the distance after its starting point through its endpoint. This convention counts a gate on a shared boundary exactly once.
 
+## Play the Linux prototype
+
+The optional [desktop package](desktop/) uses X11, GLX and compatibility OpenGL. Install the X11 and GL development headers, Xvfb, xauth, fixed X fonts and Mesa software rendering support. On Debian these are `libx11-dev libgl-dev xvfb xauth xfonts-base libgl1-mesa-dri`. Run the following from the root with a working X display for the interactive client.
+
+```sh
+bash tools/desktop.sh
+./build/alderstep
+```
+
+In Ash Hall use A/D to move, Space to thrust and Shift to guard. Raise guard within four ticks of impact to parry. Q/E rotate the camera and T toggles the sweep trace. Press Tab for River Gates. Steer with WASD through each highlighted gate from left to right. R resets the scene, P pauses, period steps once and Escape closes the window.
+
+The Blood client owns input mapping, scenes, camera and the fixed clock. [The C bridge](desktop/glx.c) owns one GLX context, window, font display lists and colormap on the calling thread. Close releases these before a new window opens. This backend links system libraries and vendors no renderer or game assets. The headless core uses none of them.
+
 ## Run the browser comparison
 
 On Linux with Blood 0.0.28, LLVM's `wasm-ld` and Chromium on PATH, run `python3 tools/browser.py --check`. Set `BLOOD_WASM_LD` or `CHROMIUM` to an absolute executable path when using a versioned binary. Open `build/web/index.html` offline to repeat the two WebAssembly runs and expand their CSV output. The diagrams still show the independent reference data.

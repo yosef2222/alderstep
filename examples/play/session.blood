@@ -1,0 +1,67 @@
+namespace play
+
+pub struct Session {
+    pub bout: arena.Bout = arena.Bout {},
+    pub course: bool = false,
+    pub x: i64 = -320,
+    pub z: i64 = 0,
+    pub gates: u64 = 0,
+    pub yaw: f32 = -12.0,
+    pub debug: bool = true,
+    pub paused: bool = false,
+    pub last_trace: arena.Trace = arena.Trace {},
+    pub trace_age: u64 = 0,
+}
+
+pub fn gate_x(index: u64) -> i64 { -210 + index.to_i64() * 145 }
+pub fn gate_z(index: u64) -> i64 { if index % 2 == 0 { -60 } else { 60 } }
+
+pub fn Session.controls(mut s: Session, pressed: u32) {
+    if pressed & desktop.SWITCH != 0 { s.course = !s.course }
+    if pressed & desktop.DEBUG != 0 { s.debug = !s.debug }
+    if pressed & desktop.PAUSE != 0 { s.paused = !s.paused }
+    if pressed & desktop.RESET != 0 {
+        if s.course {
+            s.x = -320
+            s.z = 0
+            s.gates = 0
+        } else {
+            s.bout = arena.Bout {}
+            s.trace_age = 0
+        }
+    }
+}
+
+priv fn bounded(value: i64, bound: i64) -> i64 {
+    if value < -bound { -bound } else if value > bound { bound } else { value }
+}
+
+priv fn axis(held: u32, minus: u32, plus: u32) -> i64 {
+    let a: i64 = if held & minus != 0 { -1 } else { 0 }
+    if held & plus != 0 { a + 1 } else { a }
+}
+
+pub fn Session.step(mut s: Session, held: u32) {
+    if s.course {
+        let start = s.x
+        s.x = bounded(s.x + axis(held, desktop.LEFT, desktop.RIGHT) * 4, 350)
+        s.z = bounded(s.z + axis(held, desktop.UP, desktop.DOWN) * 4, 174)
+        if s.gates < 4 && start < s.x && alderstep.crossed(start, s.x, gate_x(s.gates)) {
+            let dz = s.z - gate_z(s.gates)
+            if dz >= -40 && dz <= 40 { s.gates += 1 }
+        }
+        return
+    }
+    s.yaw += axis(held, desktop.TURN_LEFT, desktop.TURN_RIGHT).to_f32()
+    if s.yaw < -24.0 { s.yaw = -24.0 }
+    if s.yaw > 24.0 { s.yaw = 24.0 }
+    let input = arena.Input { toward: held & desktop.RIGHT != 0, away: held & desktop.LEFT != 0,
+        guard: held & desktop.GUARD != 0, strike: held & desktop.ACTION != 0 }
+    let opponent = s.bout.opponent()
+    s.bout.step(input, opponent)
+    if s.trace_age > 0 { s.trace_age -= 1 }
+    if s.bout.left_trace.active && (s.bout.left_trace.contact != .Miss || s.trace_age <= 9) {
+        s.last_trace = s.bout.left_trace
+        s.trace_age = if s.last_trace.contact == .Miss { 9 } else { 24 }
+    }
+}

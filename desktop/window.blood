@@ -1,0 +1,35 @@
+namespace desktop
+
+/// One window on the calling thread. All geometry is in world units.
+pub extern service Window {
+    fn open(width: i32, height: i32) -> bool = "ald_open"
+    fn close() = "ald_close"
+    fn poll() -> u32 = "ald_poll"
+    fn resize(width: i32, height: i32) = "ald_resize"
+    fn width() -> i32 = "ald_width"
+    fn height() -> i32 = "ald_height"
+    fn now_us() -> u64 = "ald_now_us"
+    fn wait_us(delay: u64) = "ald_wait_us"
+    fn begin(background: u32, pitch: f32, yaw: f32, span: f32, center_y: f32) = "ald_begin"
+    fn box(x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, color: u32) = "ald_box"
+    fn text(x: i32, y: i32, color: u32, bytes: [u8]) = "ald_text"
+    fn present() = "ald_present"
+    fn depth_probe() -> bool = "ald_depth_probe"
+    fn pixels() -> u64 = "ald_pixels"
+    fn request_close() = "ald_request_close"
+}
+
+pub const QUIT: u32 = 1
+pub const LEFT: u32 = 2
+pub const RIGHT: u32 = 4
+pub const UP: u32 = 8
+pub const DOWN: u32 = 16
+pub const ACTION: u32 = 32
+pub const GUARD: u32 = 64
+pub const SWITCH: u32 = 128
+pub const RESET: u32 = 256
+pub const DEBUG: u32 = 512
+pub const PAUSE: u32 = 1024
+pub const STEP: u32 = 2048
+pub const TURN_LEFT: u32 = 4096
+pub const TURN_RIGHT: u32 = 8192

@@ -1,0 +1,10 @@
+Package {
+    name: "play"
+    entry: "play.main"
+    caps: []
+    deps: [
+        Dep { name: "desktop", caps: [], allow_ffi: true }
+        Dep { name: "arena", caps: [] }
+        Dep { name: "alderstep", caps: [] }
+    ]
+}

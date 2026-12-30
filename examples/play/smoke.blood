@@ -1,0 +1,48 @@
+namespace play.smoke
+
+/// Exercise both contexts and both scenes with the real renderer and input mapping.
+priv fn trial(course: bool) -> u8 needs { desktop.Window } {
+    let s = play.Session {}
+    if course { s.controls(desktop.SWITCH) }
+    if !desktop.Window.depth_probe() { return 2 }
+    desktop.Window.resize(800, 540)
+    let _ = desktop.Window.poll()
+    if desktop.Window.width() != 800 || desktop.Window.height() != 540 { return 3 }
+    if course {
+        for _ in 0..15u64 { s.step(desktop.UP) }
+        for _ in 0..32u64 { s.step(desktop.RIGHT) }
+        if s.gates != 1 { return 4 }
+    } else {
+        s.step(desktop.ACTION)
+        for _ in 0..12u64 { s.step(0) }
+        if s.bout.right.health != 75 || s.last_trace.contact != .Hit { return 5 }
+    }
+    play.draw(s, 0)
+    if desktop.Window.pixels() < 15 { return 6 }
+    desktop.Window.present()
+    if course {
+        for i in 1..4u64 {
+            let vertical = if i % 2 == 1 { desktop.DOWN } else { desktop.UP }
+            for _ in 0..30u64 { s.step(vertical) }
+            while s.x <= play.gate_x(i) { s.step(desktop.RIGHT) }
+        }
+        if s.gates != 4 { return 8 }
+    }
+    s.controls(desktop.RESET)
+    if s.gates != 0 || s.bout.tick != 0 { return 9 }
+    desktop.Window.request_close()
+    if desktop.Window.poll() & desktop.QUIT == 0 { return 7 }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { desktop.Window } {
+        for i in 0..2u64 {
+            if !desktop.Window.open(640, 480) { return 1 }
+            let code = trial(i == 1)
+            desktop.Window.close()
+            if code != 0 { return code }
+        }
+        0
+    }
+}

@@ -1,5 +1,4 @@
 # Open tasks
 
-- Exercise a native desktop window through resize, close and reopen and confirm the headless build stays independent.
-- Build the playable duel and its boundary tests.
+- Probe a separate Blood UI control and test sharing a viewport. Verify physical input and additional platforms.
 - Continue with the network, editor and scale acceptance tests in [the roadmap](ROADMAP.md).
