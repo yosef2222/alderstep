@@ -1,33 +1,61 @@
 namespace alderstep
 
-/// Two dense columns for one-dimensional, integer motion.
-/// A row stays valid for this table's lifetime. Rows are append-only.
+/// A slot index and generation, valid only in the Motion that issued it.
+@derive(Copy, Eq)
+pub struct Entity {
+    priv key: std.SlotMap.Key<i64>,
+}
+
+/// SlotMap keeps positions, dense row keys and the reverse slot-to-row map.
+/// Velocities follow the same row order, including on swap removal.
 pub struct Motion {
-    priv positions: Vec<i64>,
+    priv positions: std.SlotMap<i64>,
     priv velocities: Vec<i64>,
 }
 
 pub fn Motion.new() -> Motion {
-    Motion { positions: [], velocities: [] }
+    Motion { positions: std.SlotMap.new<i64>(), velocities: [] }
+}
+
+pub fn Motion.len(m: Motion) -> u64 {
+    m.positions.len()
 }
 
 /// Distance is measured in world units per simulation tick.
-pub fn Motion.add(mut m: Motion, position: i64, velocity: i64) -> u64 {
-    let row = m.positions.len()
-    m.positions.push(position)
+pub fn Motion.add(mut m: Motion, position: i64, velocity: i64) -> Entity {
+    let key = m.positions.insert(position)
     m.velocities.push(velocity)
-    row
+    Entity { key }
 }
 
-pub fn Motion.position(m: Motion, row: u64) -> i64 {
-    m.positions[row]
+/// Resolve on each access. A stale generation fails before touching either column.
+priv fn Motion.row(m: Motion, entity: Entity) -> u64 fails { std.NotFound } {
+    m.positions.index_of(entity.key).get()?
+}
+
+pub fn Motion.position(m: Motion, entity: Entity) -> i64 fails { std.NotFound } {
+    let row = m.row(entity)?
+    m.positions.values_view()[row]
+}
+
+pub fn Motion.set_velocity(mut m: Motion, entity: Entity, velocity: i64) fails { std.NotFound } {
+    let row = m.row(entity)?
+    m.velocities[row] = velocity
+}
+
+/// Move the last row into the gap. SlotMap repairs the moved key's reverse
+/// mapping and permanently retires a slot when its u32 generation wraps.
+pub fn Motion.remove(mut m: Motion, entity: Entity) fails { std.NotFound } {
+    let row = m.row(entity)?
+    let _ = m.velocities.swap_remove(row)?
+    let _ = m.positions.remove(entity.key)
 }
 
 /// Advance every row one tick. Callers must keep positions in i64 range.
 pub fn Motion.step(mut m: Motion) {
-    for row in 0..m.positions.len() {
-        let delta = m.velocities[row]
-        m.positions[row] += delta
+    let positions = m.positions.values_mut()
+    for row in 0..positions.len {
+        positions[row] += m.velocities[row]
     }
 }
 

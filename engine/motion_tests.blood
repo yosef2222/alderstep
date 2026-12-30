@@ -22,7 +22,85 @@ test "rows move independently across two ticks" {
     let c = m.add(4, 0)
     m.step()
     m.step()
-    assert m.position(a) == 24
-    assert m.position(b) == -1
-    assert m.position(c) == 4
+    assert m.position(a)? == 24
+    assert m.position(b)? == -1
+    assert m.position(c)? == 4
+}
+
+test "middle removal moves both columns and repairs the surviving handle" {
+    let m = Motion.new()
+    let first = m.add(10, 2)
+    let middle = m.add(100, 40)
+    let last = m.add(30, -3)
+    m.remove(middle)?
+    assert m.len() == 2
+    assert m.positions.keys_view()[1] == last.key
+    assert m.positions.index_of(last.key) is .Some(1)
+    m.step()
+    assert m.position(first)? == 12
+    assert m.position(last)? == 27
+    m.set_velocity(last, 5)?
+    m.step()
+    assert m.position(last)? == 32
+    m.remove(last)?
+    assert m.len() == 1
+    assert m.position(first)? == 14
+}
+
+test "stale handles cannot read, change or remove a replacement in the same slot" {
+    let m = Motion.new()
+    let first = m.add(10, 0)
+    let old = m.add(0, 12)
+    let moved = m.add(20, 2)
+    m.remove(old)?
+    let replacement = m.add(90, -7)
+    // Blood 0.0.28 packs the slot in the low word and generation in the high word.
+    assert (old.key.raw() & 0xffff_ffff) == (replacement.key.raw() & 0xffff_ffff)
+    assert old != replacement
+
+    let read_failed = try {
+        let _ = m.position(old)?
+        false
+    } catch { std.NotFound {} => true }
+    let write_failed = try {
+        m.set_velocity(old, 500)?
+        false
+    } catch { std.NotFound {} => true }
+    let remove_failed = try {
+        m.remove(old)?
+        false
+    } catch { std.NotFound {} => true }
+    assert read_failed
+    assert write_failed
+    assert remove_failed
+    assert m.len() == 3
+    assert m.position(replacement)? == 90
+    m.step()
+    assert m.position(first)? == 10
+    assert m.position(moved)? == 22
+    assert m.position(replacement)? == 83
+}
+
+test "removing twice leaves the moved row intact across repeated reuse" {
+    let m = Motion.new()
+    let old = m.add(0, 0)
+    let survivor = m.add(0, 1)
+    m.remove(old)?
+    let duplicate = try {
+        m.remove(old)?
+        false
+    } catch { std.NotFound {} => true }
+    assert duplicate
+    for i in 1..=64u64 {
+        let current = m.add(5, -1)
+        assert current != old
+        m.step()
+        assert m.position(survivor)? == i.to_i64()
+        assert m.position(current)? == 4
+        m.remove(current)?
+    }
+    m.remove(survivor)?
+    m.step()
+    assert m.len() == 0
+    assert m.velocities.len() == 0
 }

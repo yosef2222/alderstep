@@ -9,15 +9,15 @@ priv fn hit(tick: u64, start: i64, finish: i64, target: i64, guarded: bool, scor
     phase(tick) == "release" && !guarded && !scored && alderstep.crossed(start, finish, target)
 }
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, std.NotFound } {
     let m = alderstep.Motion.new()
     let blade = m.add(0, 12)
     let total: u64 = 0
     std.sys.Stdio.write_out("tick,start,finish,phase,events,total\n")?
     for tick in 1..=8u64 {
-        let start = m.position(blade)
+        let start = m.position(blade)?
         m.step()
-        let finish = m.position(blade)
+        let finish = m.position(blade)?
         let events: u64 = if hit(tick, start, finish, 44, false, total > 0) { 1 } else { 0 }
         total += events
         let label = phase(tick)
