@@ -41,15 +41,11 @@ pub fn order(id: u64, tick: u64) -> u8 {
 pub fn Field.step(mut f: Field, orders: [u8]) -> bool {
     if orders.len != f.units.len() { return false }
     for target in orders { if target >= 3 { return false } }
+    move_units(mut f, orders)
     let balance: [i64; 3] = [0, 0, 0]
     for i in 0..f.units.len() {
-        let target = POSTS[orders[i].to_u64()]
-        let dx = ((i / 2) % 8).to_i64() * 7 - 24
-        let dz = (i / 16).to_i64() * 11 - 16
-        let next = travel(f.units[i], Point { x: target.x + dx, z: target.z + dz })
-        f.units[i] = next
         for j in 0..3u64 {
-            if near(next, POSTS[j], 42) { balance[j] += if i % 2 == 0 { 1 } else { -1 } }
+            if near(f.units[i], POSTS[j], 42) { balance[j] += if i % 2 == 0 { 1 } else { -1 } }
         }
     }
     for j in 0..3u64 {

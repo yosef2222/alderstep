@@ -54,7 +54,7 @@ test "every bridge carries units in both directions and supports a new order mid
             let p = Point { x: 64 * side, z }
             let other = Point { x: -64 * side, z }
             for _ in 0..32u64 {
-                let next = travel(p, other)
+                let next = travel(p, other, 0)
                 check_motion(p, next)
                 assert next.z == z
                 p = next
@@ -62,7 +62,7 @@ test "every bridge carries units in both directions and supports a new order mid
             assert p == other
             p = Point { x: 12 * side, z }
             for _ in 0..88u64 {
-                let next = travel(p, POSTS[1])
+                let next = travel(p, POSTS[1], 0)
                 check_motion(p, next)
                 p = next
             }
@@ -79,7 +79,7 @@ test "64 distinct spawns can reach every objective without crossing open water" 
         for post in POSTS {
             let p = f.units[i]
             for _ in 0..160u64 {
-                let next = travel(p, post)
+                let next = travel(p, post, 0)
                 check_motion(p, next)
                 p = next
                 if p == post { break }
@@ -92,10 +92,12 @@ test "64 distinct spawns can reach every objective without crossing open water" 
 test "reversing team orders over water holds the lane until both reach shore" {
     let f = Field.new(2)
     for _ in 0..75u64 { assert f.step([2, 0]) }
-    for p in f.units { assert p.x == 0 && p.z == BRIDGES[0] }
+    let lanes = f.units.clone()
+    for p in lanes { assert p.x == 0 && on_deck(p.z, BRIDGES[0]) }
+    assert distance(lanes[0].z, lanes[1].z) >= 12
     for _ in 0..12u64 {
         assert f.step([0, 2])
-        for p in f.units { assert p.z == BRIDGES[0] }
+        for i in 0..2u64 { assert f.units[i].z == lanes[i].z }
     }
     assert f.units[0].x == -48 && f.units[1].x == 48
     for _ in 0..70u64 { assert f.step([0, 2]) }

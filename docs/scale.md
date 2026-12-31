@@ -4,7 +4,9 @@ The [bridge run](scale-bridges-linux.csv) and [original run](scale-linux.csv) us
 
 Tarnwatch has two teams, three control points and opposing ramparts. Each actor chooses a post every 120 ticks. Support within a radius of 42 advances capture. A viewer receives only actors within 180 units. Near actors use animated legs and far actors use a single box.
 
-In the current [terrain model](../examples/siege/terrain.blood) each team has two ranks of 16 distinct spawn points. Units leave six units of clearance from open water and bridge edges. They approach a bridge along their own bank, cross within its deck and leave at the far bank. Changing destination mid-crossing can reverse direction. Units can overlap each other. The benchmark excludes character collision resolution and mesh skinning.
+In the current [terrain model](../examples/siege/terrain.blood) each team has two ranks of 16 distinct spawn points. Units leave six units of clearance from open water and bridge edges. Each rank uses a separate lane on its side of the nearest bridge. Units heading to the center post use its bridge.
+
+The [traffic rules](../examples/siege/traffic.blood) give each actor a 12 by 12 footprint. A move requires at least 12 units of separation on the same axis and side throughout the step. Unprocessed actors reserve their starts. Earlier actors reserve the paths they accepted. Priority rotates by one actor per tick without reordering packets. Units can wait, slide on land or use a passing lane on reversal. This is a local movement rule. A fully occupied objective can still have a queue. The earlier measurements below predate unit separation.
 
 ## Reproduce
 

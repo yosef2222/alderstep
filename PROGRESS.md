@@ -141,3 +141,9 @@ At `68086cb`, a clean WSL2 checkout with `BLOOD_NO_VERDICT_CACHE=1` passed `pyth
 The [hosted Linux job](https://github.com/yosef2222/alderstep/actions/runs/52968940339) passed at this commit. The Windows native desktop step failed. Follow-up work is focused on Linux.
 
 Two direct HTTPS clone attempts in WSL ended in connection resets. A fresh bare fetch from GitHub over HTTPS followed by `git clone --no-local` inside WSL yielded the same `68086cb`. This second checkout passed `git fsck --full`, the full uncached verification script and the additional [live contention test](tools/live_stress.py). The right seat recovered twice, resumed after a 60-tick stall and timed out after a later five-second pause at tick 858. The checkout remained clean.
+
+## Bridge traffic
+
+The previous reversal test required opponents to occupy the same point at tick 75. A regression reproduced zero separation. A first reservation pass prevented overlaps but stalled all eight actors in one opposing-column test. The final movement uses separate lanes, a turn before the entrance, staggered goals and adjacent passing on reversal. The [tests](examples/siege/traffic_tests.blood) check swept movement, stationary queues and both banks. All actors reached the far bank within 240 ticks at 2, 8, 16, 32 and 64 actors. The three-period replay uses 32 actors to stay within the VM instruction budget. The crossing test still uses all 64.
+
+Blood 0.0.28 on WSL passed all 60 tests in VM, native and optimized native modes, the isolated 10 tests, both fixtures, browser, editor, live and replay checks and all 15 scale stages. The three 64-actor workloads agreed at 362/216.

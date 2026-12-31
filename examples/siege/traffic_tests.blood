@@ -1,0 +1,114 @@
+namespace siege
+
+test "opposing units pass on the north bridge without sharing a footprint" {
+    let f = Field.new(2)
+    for _ in 0..140u64 {
+        assert f.step([2, 0])
+        let a = f.units[0]
+        let b = f.units[1]
+        assert distance(a.x, b.x) >= 12 || distance(a.z, b.z) >= 12
+    }
+    assert near(f.units[0], POSTS[2], 42) && near(f.units[1], POSTS[0], 42)
+}
+
+test "a reversing leader can pass its own queue on the bridge" {
+    for z in BRIDGES {
+        let f = Field.new(4)
+        for i in 0..4u64 {
+            f.units[i] = Point { x: 8 - 12 * i.to_i64(), z: z + 6 }
+        }
+        for _ in 0..50u64 {
+            assert f.step([0, 2, 2, 2])
+            for i in 0..4u64 {
+                let p = f.units[i]
+                assert walkable(p)
+                for j in 0..i {
+                    let a = f.units[j]
+                    assert distance(p.x, a.x) >= 12 || distance(p.z, a.z) >= 12
+                }
+            }
+        }
+        assert f.units[0].x <= -48
+        for i in 1..4u64 { assert f.units[i].x >= 48 }
+    }
+}
+
+test "a stationary queue cannot be pushed or cut diagonally" {
+    let p = Point { x: -48, z: -118 }
+    let front = Point { x: -36, z: -118 }
+    let line = [Path { start: front, finish: front }]
+    assert !clear_step(p, Point { x: -44, z: -118 }, line)
+    assert clear_step(p, p, line)
+    let corner = Point { x: -36, z: -110 }
+    let moving = [Path { start: corner, finish: Point { x: -36, z: -106 } }]
+    // At the end the z gap is sufficient, but both axes overlap mid-tick.
+    assert !clear_step(p, Point { x: -44, z: -118 }, moving)
+}
+
+test "both ranks have a passing lane when a leader reverses" {
+    for sign in [-1i64, 1] {
+        for track in [6i64, 18] {
+            let z = BRIDGES[0] + sign * track
+            let p = Point { x: 0, z }
+            let front = Point { x: -12 * sign, z }
+            let line = [Path { start: front, finish: front }]
+            let target = Point { x: -135 * sign, z: -98 }
+            for _ in 0..10u64 {
+                let next = advance(p, target, track, line)
+                check_motion(p, next)
+                if distance(next.x, front.x) < 12 { assert distance(next.z, front.z) >= 12 }
+                p = next
+            }
+            assert p.x * sign < -12
+        }
+    }
+}
+
+priv fn check_paths(before: [Point], after: [Point]) {
+    for i in 0..after.len {
+        let p = before[i]
+        let q = after[i]
+        check_motion(p, q)
+        for j in 0..i {
+            let a = before[j]
+            let b = after[j]
+            // Independent check, including the space swept between ticks.
+            if distance(a.x, p.x) >= 20 || distance(a.z, p.z) >= 20 { continue }
+            assert (a.x - p.x >= 12 && b.x - q.x >= 12) ||
+                (p.x - a.x >= 12 && q.x - b.x >= 12) ||
+                (a.z - p.z >= 12 && b.z - q.z >= 12) ||
+                (p.z - a.z >= 12 && q.z - b.z >= 12)
+        }
+    }
+}
+
+test "opposing columns clear all entrances at every scale within four seconds" {
+    for count in [2u64, 8, 16, 32, 64] {
+        let f = Field.new(count)
+        let orders: Vec<u8> = []
+        for i in 0..count { orders.push(if i % 2 == 0 { 2u8 } else { 0u8 }) }
+        for _ in 0..240u64 {
+            let before = f.units.clone()
+            assert f.step(orders)
+            check_paths(before, f.units)
+        }
+        for i in 0..count {
+            assert if i % 2 == 0 { f.units[i].x >= 48 } else { f.units[i].x <= -48 }
+        }
+    }
+}
+
+test "three order periods replay identically and preserve every unit's footprint" {
+    let f = Field.new(32)
+    let replay = Field.new(32)
+    for tick in 0..360u64 {
+        let before = f.units.clone()
+        f.bots()
+        let orders: Vec<u8> = []
+        for i in 0..32u64 { orders.push(order(i, tick)) }
+        assert replay.step(orders)
+        assert replay.units == f.units && replay.progress == f.progress
+        assert replay.blue == f.blue && replay.red == f.red
+        check_paths(before, f.units)
+    }
+}

@@ -4,8 +4,9 @@ namespace siege
 pub const RIVER_HALF: i64 = 42
 pub const DECK_HALF: i64 = 26
 pub const BRIDGES: [i64; 3] = [-124, 62, 148]
-priv const BANK: i64 = RIVER_HALF + 6
-priv const LANE: i64 = DECK_HALF - 6
+priv const HALF_UNIT: i64 = 6
+priv const BANK: i64 = RIVER_HALF + HALF_UNIT
+priv const LANE: i64 = DECK_HALF - HALF_UNIT
 
 priv fn on_deck(z: i64, center: i64) -> bool {
     z >= center - LANE && z <= center + LANE
@@ -30,25 +31,19 @@ priv fn distance(a: i64, b: i64) -> i64 {
     if a < b { b - a } else { a - b }
 }
 
-/// Minimize travel along the banks. Break ties in favor of the nearer entry.
+/// Approach the nearest entrance to spread departures across all three decks.
 priv fn crossing(z: i64, goal: Point) -> i64 {
     let best = BRIDGES[0]
-    let cost: i64 = 2000
     for b in BRIDGES {
         if goal.x > -BANK && goal.x < BANK && on_deck(goal.z, b) { return b }
-        let entry = distance(z, b)
-        let total = entry + distance(goal.z, b)
-        if total < cost || (total == cost && entry < distance(z, best)) {
-            best = b
-            cost = total
-        }
+        if distance(z, b) < distance(z, best) { best = b }
     }
     best
 }
 
 /// Steps end at the bank before changing direction. An order change on a
 /// bridge can reverse travel, but cannot move a unit sideways into the water.
-priv fn travel(p: Point, goal: Point) -> Point {
+priv fn travel(p: Point, goal: Point, offset: i64) -> Point {
     if (p.x <= -BANK && goal.x <= -BANK) || (p.x >= BANK && goal.x >= BANK) {
         return toward(p, goal.x, goal.z)
     }
@@ -62,7 +57,11 @@ priv fn travel(p: Point, goal: Point) -> Point {
         return toward(p, if goal.x < 0 { -BANK } else { BANK }, p.z)
     }
     let shore = if p.x < 0 { -BANK } else { BANK }
-    let lane = crossing(p.z, goal)
-    if p.x != shore || p.z != lane { return toward(p, shore, lane) }
+    let lane = crossing(p.z, goal) + offset
+    if p.x != shore || p.z != lane {
+        // Turn three footprints before the water so exiting units have room.
+        let hold = if p.x < 0 { shore - 3 * SPACING } else { shore + 3 * SPACING }
+        return toward(p, if distance(p.z, lane) > HALF_UNIT { hold } else { shore }, lane)
+    }
     toward(p, goal.x, lane)
 }

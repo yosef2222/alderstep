@@ -1,0 +1,95 @@
+namespace siege
+
+priv const SPACING: i64 = HALF_UNIT * 2
+
+@derive(Copy)
+priv struct Path { start: Point, finish: Point }
+
+/// Require a separating axis on the same side at both ends of a step.
+/// Linear movement then preserves the gap even between simulation ticks.
+priv fn clear_step(p: Point, q: Point, neighbors: [Path]) -> bool {
+    for path in neighbors {
+        let a = path.start
+        let b = path.finish
+        if (p.x + SPACING <= a.x && q.x + SPACING <= b.x) ||
+           (p.x >= a.x + SPACING && q.x >= b.x + SPACING) ||
+           (p.z + SPACING <= a.z && q.z + SPACING <= b.z) ||
+           (p.z >= a.z + SPACING && q.z >= b.z + SPACING) { continue }
+        return false
+    }
+    true
+}
+
+priv fn advance(p: Point, goal: Point, lane: i64, neighbors: [Path]) -> Point {
+    let q = travel(p, goal, lane)
+    if clear_step(p, q, neighbors) { return q }
+    // Slide along one axis on approach. Never cut across a bank corner.
+    if q.x != p.x && q.z != p.z {
+        let along = Point { x: q.x, z: p.z }
+        if clear_step(p, along, neighbors) { return along }
+        let across = Point { x: p.x, z: q.z }
+        if clear_step(p, across, neighbors) { return across }
+    }
+    if p.x > -BANK && p.x < BANK {
+        // A U-turn can put the leader nose to nose with its own column.
+        // Leave the original lane to the queue and pass in the adjacent one.
+        for b in BRIDGES {
+            if !on_deck(p.z, b) { continue }
+            if (p.z > b && q.x < p.x) || (p.z < b && q.x > p.x) {
+                let offset = if distance(lane, 0) == HALF_UNIT { 3 * HALF_UNIT } else { HALF_UNIT }
+                let pass = toward(p, p.x, if p.z > b { b + offset } else { b - offset })
+                if clear_step(p, pass, neighbors) { return pass }
+            }
+        }
+    } else {
+        if distance(p.x, goal.x) < SPACING && distance(p.z, goal.z) < SPACING { return p }
+        let sign: i64 = if goal.x > p.x { 4 } else { -4 }
+        for side in [sign, -sign] {
+            let around = Point { x: p.x, z: p.z + side }
+            if walkable(around) && clear_step(p, around, neighbors) { return around }
+        }
+    }
+    p
+}
+
+priv fn destination(id: u64, post: Point) -> Point {
+    if post.x == 0 {
+        let side: i64 = if id % 2 == 0 { 1 } else { -1 }
+        let x = ((id / 4) % 6).to_i64() * SPACING - 30
+        let z = if id % 4 < 2 { 3 * HALF_UNIT } else { HALF_UNIT }
+        return Point { x: side * x, z: post.z + side * z }
+    }
+    // The four corners of a six by six formation lie outside capture range.
+    let rank = id / 2
+    let cell = rank + (if rank < 4 { 1u64 } else if rank < 28 { 2u64 } else { 3u64 })
+    let dx = (cell / 6).to_i64() * SPACING - 30
+    let dz = (cell % 6).to_i64() * SPACING - 30
+    Point { x: post.x + dx, z: post.z + dz }
+}
+
+/// Earlier moves reserve their paths. Unprocessed units reserve their start,
+/// so waiting is always legal. Rotate priority without changing packet IDs.
+priv fn move_units(mut f: Field, orders: [u8]) {
+    let count = f.units.len()
+    let before = f.units.clone()
+    let neighbors: Vec<Path> = []
+    for k in 0..count {
+        let i = (f.tick % count + k) % count
+        let p = before[i]
+        neighbors.clear()
+        for j in 0..count {
+            let a = before[j]
+            // Both actors may close four units per axis in one tick.
+            if j != i && distance(p.x, a.x) < SPACING + 8 && distance(p.z, a.z) < SPACING + 8 {
+                neighbors.push(Path { start: a, finish: f.units[j] })
+            }
+        }
+        let goal = destination(i, POSTS[orders[i].to_u64()])
+        // Two spawn ranks use different tracks. Opposite traffic stays across
+        // the centerline, leaving one full footprint between lane centers.
+        let track = if i < 32 { HALF_UNIT } else { 3 * HALF_UNIT }
+        let lane = if p.x < 0 { track } else { -track }
+        let next = advance(p, goal, lane, neighbors)
+        f.units[i] = next
+    }
+}
