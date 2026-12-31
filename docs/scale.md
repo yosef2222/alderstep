@@ -1,10 +1,10 @@
 # Tarnwatch scale probe
 
-The [raw results](scale-linux.csv) come from one Linux x86-64 run on an Intel Core i5-12500H under WSL2, with 16 logical processors exposed and about 7.6 GiB of guest RAM. Blood 0.0.28 used `--release` with Debian Clang 19.1.7. The rendering process used Mesa software OpenGL under Xvfb at 1080 by 680. These numbers describe a small prototype on this host.
+The [bridge run](scale-bridges-linux.csv) and [original run](scale-linux.csv) used Linux x86-64 on an Intel Core i5-12500H under WSL2, with 16 logical processors exposed and about 7.6 GiB of guest RAM. Blood 0.0.28 used `--release` with Debian Clang 19.1.7. The rendering process used Mesa software OpenGL under Xvfb at 1080 by 680. These numbers describe a small prototype on this host.
 
 Tarnwatch has two teams, three control points and opposing ramparts. Each actor chooses a post every 120 ticks. Support within a radius of 42 advances capture. A viewer receives only actors within 180 units. Near actors use animated legs and far actors use a single box.
 
-The measurements below predate bridge routing. In the current [terrain model](../examples/siege/terrain.blood) each team has two ranks of 16 distinct spawn points. Units leave six units of clearance from open water and bridge edges. They approach a bridge along their own bank, cross within its deck and leave at the far bank. Changing destination mid-crossing can reverse direction. Units can overlap each other. The benchmark excludes character collision resolution and mesh skinning.
+In the current [terrain model](../examples/siege/terrain.blood) each team has two ranks of 16 distinct spawn points. Units leave six units of clearance from open water and bridge edges. They approach a bridge along their own bank, cross within its deck and leave at the far bank. Changing destination mid-crossing can reverse direction. Units can overlap each other. The benchmark excludes character collision resolution and mesh skinning.
 
 ## Reproduce
 
@@ -15,6 +15,22 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24 -noreset' python3 
 ```
 
 The script writes `build/scale.csv`. It can launch up to 64 local client processes. Each stage discards 30 warmup samples and measures the next 300 without pacing. Percentiles use nearest ranks 150, 285 and 297. The script checks objective scores across all three workloads at each stage.
+
+## Bridge routing at `68086cb`
+
+The three workloads agreed on the scores shown at tick 330. Each row describes one run per workload. Route changes affect actor proximity, capture times and packet sizes, so timings from the earlier map are only a historical reference.
+
+| Actors | Bot tick p50/p95/p99 (µs) | Server tick p50/p95/p99 (ms) | Frame p50/p95/p99 (ms) | TCP payload per second (MB/s) | Teal / Ember |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 0.036 / 0.069 / 0.123 | 0.119 / 0.166 / 0.232 | 1.396 / 1.806 / 2.071 | 0.130 | 338 / 163 |
+| 8 | 0.075 / 0.163 / 0.228 | 0.308 / 0.426 / 0.715 | 1.312 / 1.534 / 1.643 | 0.571 | 202 / 193 |
+| 16 | 0.145 / 0.268 / 0.396 | 0.407 / 0.563 / 0.637 | 1.436 / 1.824 / 1.952 | 1.659 | 222 / 253 |
+| 32 | 0.287 / 0.502 / 0.644 | 0.595 / 0.766 / 0.828 | 1.488 / 1.902 / 2.098 | 4.384 | 199 / 262 |
+| 64 | 0.550 / 0.870 / 0.986 | 0.878 / 1.116 / 1.263 | 1.862 / 2.401 / 2.613 | 11.453 | 203 / 236 |
+
+At 64 actors, peak memory was 1,920 KiB for bots, 1,792 KiB for the server and 102,412 KiB for rendering. Client peaks summed to 117,120 KiB. Sending the measured 3,113,850 bytes over five seconds at 60 Hz would average about 623 kB/s. This projection excludes protocol overhead.
+
+## Original map before bridge routing
 
 | Actors | Bot tick p50/p95/p99 (µs) | Server tick p50/p95/p99 (ms) | Frame p50/p95/p99 (ms) | TCP payload per second (MB/s) |
 | ---: | ---: | ---: | ---: | ---: |

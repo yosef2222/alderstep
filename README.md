@@ -19,7 +19,7 @@ Open [the trace viewer](docs/trace-viewer.html) in a browser after downloading t
 
 The [motion table](engine/motion.blood) supports creation, removal and safe slot reuse. The headless examples share motion and point-crossing queries. Their scoring rules live in the games.
 
-The development workspace passes 50 tests on Linux x86-64 under WSL2 and 50 VM tests on Windows x86-64. Both native platforms and both browser modules match the original eight-tick traces. The desktop package selects GLX on Linux and WGL on Windows. The standalone WGL probe passed on Intel Iris Xe.
+The development workspace passes 54 tests in VM, native and optimized native modes on Linux x86-64 under WSL2. Both native examples and both browser modules match the original eight-tick traces. Linux uses GLX. The experimental Windows bridge uses WGL. Its standalone probe passed on Intel Iris Xe, but the [hosted Windows desktop job](https://github.com/yosef2222/alderstep/actions/runs/52968940339) failed at `68086cb`.
 
 See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 

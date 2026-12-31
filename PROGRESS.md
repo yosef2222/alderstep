@@ -133,3 +133,11 @@ After extracting shared OpenGL drawing, both Linux games and all three inspector
 The simulation and renderer share the three deck positions and river width. A second rank removes duplicate spawn positions above 32 units. Tests cover six-unit clearance, all 64 spawns approaching each of three objectives, both travel directions on every deck and a team order reversal at tick 75. They check both corners of diagonal moves for unintended water crossings. Actor-to-actor overlap remains possible.
 
 Windows Blood 0.0.28 passed `blood check` and all 54 VM tests. Optimized LLVM IR generation succeeded for both the rendered field and the scale driver. The existing Linux CSV was measured before the route change. Keep those timings separate from future traversal measurements.
+
+## Linux verification from clean clones
+
+At `68086cb`, a clean WSL2 checkout with `BLOOD_NO_VERDICT_CACHE=1` passed `python3 tools/check.py --native`, `bash tools/verify.sh`, `git diff --check` and all 15 [Tarnwatch measurements](docs/scale-bridges-linux.csv). The 54 workspace tests passed in VM, native and optimized native modes. The isolated engine passed 10 tests. Bot, TCP and frame modes agreed on the score at every scale. The 64-actor run finished at 203/236. The [report](docs/scale.md) retains the original map's results separately.
+
+The [hosted Linux job](https://github.com/yosef2222/alderstep/actions/runs/52968940339) passed at this commit. The Windows native desktop step failed. Follow-up work is focused on Linux.
+
+Two direct HTTPS clone attempts in WSL ended in connection resets. A fresh bare fetch from GitHub over HTTPS followed by `git clone --no-local` inside WSL yielded the same `68086cb`. This second checkout passed `git fsck --full`, the full uncached verification script and the additional [live contention test](tools/live_stress.py). The right seat recovered twice, resumed after a 60-tick stall and timed out after a later five-second pause at tick 858. The checkout remained clean.
