@@ -16,13 +16,38 @@ test "canonical round trip, undo, redo and branching discard future states" {
 }
 
 test "bad versions, invalid parents, duplicate names and malformed integers fail closed" {
-    for text in ["alderstep 3 0\na -1 0 0 0", "alderstep 2 0\na -1 0 0 0", "alderstep 1 0\na 0 0 0 0",
+    for text in ["alderstep 4 0\na -1 0 0 0", "alderstep 3 0\na -1 0 0 0", "alderstep 2 0\na -1 0 0 0", "alderstep 1 0\na 0 0 0 0",
         "alderstep 1 0\na -1 0 0 0\na 0 0 0 0", "alderstep 1 0\na -1 x 0 0"] {
         let invalid = try {
             let _ = parse(text)?
             false
         } catch { Invalid {} => true }
         assert invalid
+    }
+}
+
+test "node scale and yaw round trip and empty slots keep the default pose" {
+    let basic = "alderstep 2 7\nRoot -1 0 0 0 -\nLeaf 0 1 2 0 beacon.obj\n"
+    let styled = "alderstep 3 7\nRoot -1 0 0 0 - 100 0\nLeaf 0 1 2 0 beacon.obj 150 45\n"
+    let d = parse(basic)?
+    assert !d.apply(.Pose { index: 0, percent: 150, yaw: 45 })
+    assert d.apply(.Pose { index: 1, percent: 150, yaw: 45 })
+    assert d.text() == styled && parse(styled)?.text() == styled
+    assert d.apply(.Undo) && d.text() == basic
+    assert !d.apply(.Pose { index: 1, percent: 0, yaw: 0 })
+    assert !d.apply(.Pose { index: 1, percent: 401, yaw: 1 })
+    assert !d.apply(.Pose { index: 1, percent: 20, yaw: 360 })
+    assert d.apply(.Redo) && d.text() == styled
+    assert d.apply(.Bind { index: 1, mesh: "-" })
+    assert d.nodes()[1].pose == geometry.Pose {}
+    assert d.text() == "alderstep 1 7\nRoot -1 0 0 0\nLeaf 0 1 2 0\n"
+    assert d.apply(.Undo) && d.text() == styled
+    for invalid in ["- 100 15", "test.obj 401 1", "test.obj 9 2", "test.obj 100 -1", "test.obj 120 x"] {
+        let failed = try {
+            let _ = parse("alderstep 3 0\nRoot -1 0 0 0 $invalid")?
+            false
+        } catch { Invalid {} => true }
+        assert failed
     }
 }
 

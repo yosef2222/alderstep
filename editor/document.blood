@@ -7,6 +7,7 @@ pub struct Node {
     pub name: str,
     pub parent: i64,
     pub mesh: str = "-",
+    pub pose: geometry.Pose = geometry.Pose {},
 }
 
 pub struct Asset {
@@ -110,23 +111,34 @@ pub fn parse(text: str) -> Document fails { Invalid } {
     let lines = std.text.lines(text)
     if lines.len() < 2 || lines.len() > 257 { fail Invalid {} }
     let header = std.text.split_whitespace(lines[0])
-    if header.len() != 3 || header[0] != "alderstep" || (header[1] != "1" && header[1] != "2") { fail Invalid {} }
-    let linked = header[1] == "2"
+    if header.len() != 3 || header[0] != "alderstep" { fail Invalid {} }
+    let columns = match header[1] {
+        "1" => 5u64
+        "2" => 6u64
+        "3" => 8u64
+        _ => { fail Invalid {} }
+    }
     let tick = std.num.parse_u64(header[2]) ?? std.u64.MAX
     if tick == std.u64.MAX { fail Invalid {} }
     let nodes: Vec<Node> = []
     let values: Vec<Transform> = []
     for i in 1..lines.len() {
         let fields = std.text.split_whitespace(lines[i])
-        if fields.len() != (if linked { 6u64 } else { 5u64 }) || !available(nodes, fields[0]) { fail Invalid {} }
-        let mesh = if linked { fields[5].clone() } else { "-" }
+        if fields.len() != columns || !available(nodes, fields[0]) { fail Invalid {} }
+        let mesh = if columns >= 6 { fields[5].clone() } else { "-" }
         if mesh != "-" && !mesh_name(mesh) { fail Invalid {} }
+        let pose = geometry.Pose {}
+        if columns == 8 {
+            pose.percent = std.num.parse_i64(fields[6]) ?? -1
+            pose.yaw = std.num.parse_i64(fields[7]) ?? -1
+            if !pose.valid() || (mesh == "-" && pose != geometry.Pose {}) { fail Invalid {} }
+        }
         let parent = std.num.parse_i64(fields[1]) ?? -2
         if !valid_parent(nodes.len(), parent) { fail Invalid {} }
         let t = Transform { x: std.num.parse_i64(fields[2]) ?? 999,
             z: std.num.parse_i64(fields[3]) ?? 999, vx: std.num.parse_i64(fields[4]) ?? 999 }
         if !valid(t) { fail Invalid {} }
-        nodes.push(Node { name: fields[0].clone(), parent, mesh: move mesh })
+        nodes.push(Node { name: fields[0].clone(), parent, mesh: move mesh, pose })
         values.push(t)
     }
     Document { current: State { tick, nodes: move nodes, values: move values } }
@@ -135,6 +147,10 @@ pub fn parse(text: str) -> Document fails { Invalid } {
 pub fn Document.text(d: Document) -> str {
     let version = 1u64
     for node in d.current.nodes {
+        if (node.pose != geometry.Pose {}) {
+            version = 3
+            break
+        }
         if node.mesh != "-" { version = 2 }
     }
     let out = "alderstep $version ${d.current.tick}\n"
@@ -142,7 +158,8 @@ pub fn Document.text(d: Document) -> str {
         let n = d.current.nodes[i]
         let t = d.current.values[i]
         out.push("${n.name} ${n.parent} ${t.x} ${t.z} ${t.vx}")
-        if version == 2 { out.push(" ${n.mesh}") }
+        if version >= 2 { out.push(" ${n.mesh}") }
+        if version == 3 { out.push(" ${n.pose.percent} ${n.pose.yaw}") }
         out.push("\n")
     }
     out
@@ -167,6 +184,7 @@ pub enum Command {
     Add { parent: i64, name: str },
     Reparent { index: u64, parent: i64 },
     Bind { index: u64, mesh: str },
+    Pose { index: u64, percent: i64, yaw: i64 },
     Delete { index: u64 },
     Undo, Redo, Step,
 }
@@ -207,6 +225,14 @@ pub fn Document.apply(mut d: Document, command: Command) -> bool {
             if mesh != "-" && d.asset_index(mesh).is_none() { return false }
             d.past.push(d.current.clone())
             d.current.nodes[index].mesh = mesh.clone()
+            if mesh == "-" { d.current.nodes[index].pose = geometry.Pose {} }
+        }
+        .Pose { index, percent, yaw } => {
+            let pose = geometry.Pose { percent, yaw }
+            if index >= d.count() || !pose.valid() || d.nodes()[index].mesh == "-" ||
+                d.nodes()[index].pose == pose { return false }
+            d.past.push(d.current.clone())
+            d.current.nodes[index].pose = pose
         }
         .Delete { index } => {
             if index >= d.count() || d.count() == 1 { return false }

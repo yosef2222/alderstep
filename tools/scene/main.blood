@@ -29,6 +29,13 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
                 i += 2
                 .Bind { index, mesh: move mesh }
             }
+            "pose" => {
+                let index = std.num.parse_u64(std.sys.Env.arg(i).unwrap_or("")) ?? std.u64.MAX
+                let percent = std.num.parse_i64(std.sys.Env.arg(i + 1).unwrap_or("")) ?? -1
+                let yaw = std.num.parse_i64(std.sys.Env.arg(i + 2).unwrap_or("")) ?? -1
+                i += 3
+                .Pose { index, percent, yaw }
+            }
             "add" => {
                 let parent = std.num.parse_i64(std.sys.Env.arg(i).unwrap_or("")) ?? -2
                 let name = std.sys.Env.arg(i + 1).unwrap_or("")

@@ -19,7 +19,7 @@ pub fn preview(mesh: geometry.Mesh, smoke: bool) -> u8 needs { desktop.Window } 
             pitch = 18.0
         }
         desktop.Window.begin(0x12202c, pitch, yaw, 640.0, 0.0)
-        meshview.draw(mesh, 0.0, 0.0, 0.0, 420.0, true, 0x9de8d2)
+        meshview.draw(mesh, geometry.Pose {}, 0.0, 0.0, 0.0, 420.0, true, 0x9de8d2)
         if smoke && desktop.Window.pixels() < 8 { return 3 }
         desktop.Window.text(22, 32, 0xffcf81, std.bytes.of_str(title))
         desktop.Window.text(22, desktop.Window.height() - 24, 0xe9f0e9,

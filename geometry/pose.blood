@@ -1,0 +1,28 @@
+namespace geometry
+
+/// Integer units keep scene files independent of float formatting.
+@derive(Copy, Eq)
+pub struct Pose {
+    pub percent: i64 = 100,
+    pub yaw: i64 = 0,
+}
+
+pub fn Pose.valid(p: Pose) -> bool {
+    p.percent >= 10 && p.percent <= 400 && p.yaw >= 0 && p.yaw < 360
+}
+
+/// Compute the horizontal rotation once for each rendered instance.
+@derive(Copy)
+pub struct Rotation {
+    priv sine: f32,
+    priv cosine: f32,
+}
+
+pub fn Pose.rotation(p: Pose) -> Rotation {
+    let radians = p.yaw.to_f32() * std.f32.PI / 180.0
+    Rotation { sine: std.f32.sin(radians), cosine: std.f32.cos(radians) }
+}
+
+pub fn Rotation.apply(r: Rotation, p: Point) -> Point {
+    Point { x: p.x * r.cosine + p.z * r.sine, y: p.y, z: p.z * r.cosine - p.x * r.sine }
+}

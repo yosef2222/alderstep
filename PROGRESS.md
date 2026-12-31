@@ -101,3 +101,13 @@ The [binding test](tools/bindings.py) compares a native click with a CLI batch, 
 The host sends a self-contained terminal snapshot and retries each unacknowledged result up to 12 sends. The delayed test dropped tick 145, the first two terminal messages to both clients and one receipt. Both clients agreed with the host at 50/75 health. The missing receipt triggered exactly 12 sends for that seat. The first dropout assertion assumed the survivor was left. The harness now checks its assigned seat and the complete final state. Three repeated disconnect tests passed, followed by the full live suite and the CPU contention test.
 
 All 46 Linux native and release tests and 46 Windows VM tests passed. Nine relay tests passed in the Linux VM, including malformed, stale, wrong-seat and missed final frames. The original executable traces were unchanged.
+
+## Windows native headless build
+
+[Run 52912842162](https://github.com/yosef2222/alderstep/actions/runs/52912842162) passed on Linux and Windows for `90ccc92`. Windows Server 2022 with Blood 0.0.28 and Clang 19.1.5 ran 46 VM tests and 14 native tests. Both Windows executables matched their CSV fixtures. This resolves the native headless build question on a hosted machine with Visual C++ and the Windows SDK. The local Windows shell still lacks that toolchain. Desktop rendering runs on Linux.
+
+An uncached clean Linux clone of that commit passed `bash tools/verify.sh` and all 15 scale stages. The 64-actor bot, TCP and frame modes each finished at 231/224. The recorded CSV in docs retains the earlier run.
+
+## Per-node mesh controls
+
+The Outpost scene shows three instances with two scales and three angles using a shared object. The v3 inspector and CLI saved matching files in both games and the bindings test checked canonical v2 and v1 output. The 48-test suite covers a quarter turn, pose bounds, preserving redo on failure and restoring mesh parameters after undo. Linux VM, native and release runs and the Windows VM passed.

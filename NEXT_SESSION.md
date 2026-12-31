@@ -18,6 +18,6 @@ The simulation queue is table-local. Snapshots capture motion at tick boundaries
 
 ## Next checks
 
-The latest verified state includes 46 tests, local peer recovery, undoable mesh bindings and hierarchy edits, and in-window game previews with attached models. Native Windows compilation needs the development tools listed in [progress](PROGRESS.md). CI passed the GLX setup fix on develop. Check the latest commit's run separately.
+The latest verified state includes 48 tests, local peer recovery, undoable mesh bindings, per-node scale and yaw, and F5 previews. The hosted Windows job runs the full VM suite and `python tools/check.py --headless-native` with an x64 Visual Studio developer shell. The local Windows machine still lacks that toolchain. Check the latest commit's run separately.
 
 The live launcher restarts a failed client once on its original loopback port. Its checks exercise direct and delayed recovery and loss during shutdown. A missing player still times out after five seconds. Round reset waits until the knockout leaves the 16-tick history and retains the global sequence. The optional [CPU contention test](tools/live_stress.py) runs separately from the combined suite. Keep the benchmark workloads and editor independent of private game assets.

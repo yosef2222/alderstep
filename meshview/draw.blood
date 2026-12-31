@@ -2,25 +2,31 @@ namespace meshview
 
 /// Fit a mesh into a world-space box without allocating another vertex buffer.
 /// The caller can center the model or place its lowest point on a surface.
-pub fn draw(mesh: geometry.Mesh, x: f32, y: f32, z: f32, size: f32, center: bool, color: u32)
+pub fn draw(mesh: geometry.Mesh, pose: geometry.Pose, x: f32, y: f32, z: f32, size: f32, center: bool, color: u32)
     needs { desktop.Window } {
     let lo = mesh.minimum()
     let hi = mesh.maximum()
     let span = hi.x - lo.x
     if hi.y - lo.y > span { span = hi.y - lo.y }
     if hi.z - lo.z > span { span = hi.z - lo.z }
-    let k = size / span
+    let k = size * (pose.percent.to_f32() / 100.0) / span
+    let rotation = pose.rotation()
     let ox = (lo.x + hi.x) * 0.5
     let oy = if center { (lo.y + hi.y) * 0.5 } else { lo.y }
     let oz = (lo.z + hi.z) * 0.5
+    let origin = geometry.Point { x: ox, y: oy, z: oz }
     let points = mesh.points()
     for face in mesh.triangles() {
-        let a = points[face.a]
-        let b = points[face.b]
-        let c = points[face.c]
+        let a = relative(points[face.a], origin, rotation)
+        let b = relative(points[face.b], origin, rotation)
+        let c = relative(points[face.c], origin, rotation)
         desktop.Window.triangle(
-            x + (a.x - ox) * k, y + (a.y - oy) * k, z + (a.z - oz) * k,
-            x + (b.x - ox) * k, y + (b.y - oy) * k, z + (b.z - oz) * k,
-            x + (c.x - ox) * k, y + (c.y - oy) * k, z + (c.z - oz) * k, color)
+            x + a.x * k, y + a.y * k, z + a.z * k,
+            x + b.x * k, y + b.y * k, z + b.z * k,
+            x + c.x * k, y + c.y * k, z + c.z * k, color)
     }
+}
+
+priv fn relative(p: geometry.Point, o: geometry.Point, r: geometry.Rotation) -> geometry.Point {
+    r.apply(geometry.Point { x: p.x - o.x, y: p.y - o.y, z: p.z - o.z })
 }

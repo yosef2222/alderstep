@@ -19,7 +19,7 @@ Open [the trace viewer](docs/trace-viewer.html) in a browser after downloading t
 
 The [motion table](engine/motion.blood) supports creation, removal and safe slot reuse. The headless examples share motion and point-crossing queries. Their scoring rules live in the games.
 
-The development workspace passes 46 tests on Linux x86-64 under WSL2 and 46 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
+The development workspace passes 48 tests on Linux x86-64 under WSL2 and 48 VM tests on Windows x86-64. CI also builds the headless examples on Windows Server 2022 and runs 14 native tests there. Both native platforms and both browser modules match the original eight-tick traces. The graphical client requires Linux GLX.
 
 See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 
@@ -132,7 +132,7 @@ cp examples/arena/hall.scene build/trial.scene
 ./build/alderstep build/edited.scene
 ```
 
-Click a hierarchy row or use Up/Down to select a node. Use Tab to select X, Z, velocity X, parent or mesh and Left/Right to adjust. Add child creates a node at the origin with an unused name. Delete removes a leaf. Undo and redo cover hierarchy changes, transforms and mesh bindings together. The toolbar controls play, step, undo, redo and save. Their shortcuts are P, period, Z, Y and F2. Saving atomically replaces the open file. Escape exits without saving pending changes. Try [River Gates](examples/checkpoints/river.scene) with the same tools.
+Click a hierarchy row or use Up/Down to select a node. Use Tab to select X, Z, velocity X, parent, mesh, scale or yaw and Left/Right to adjust. Add child creates a node at the origin with an unused name. Delete removes a leaf. Undo and redo cover hierarchy changes, transforms and mesh bindings together. The toolbar controls play, step, undo, redo and save. Their shortcuts are P, period, Z, Y and F2. Saving atomically replaces the open file. Escape exits without saving pending changes. Try [River Gates](examples/checkpoints/river.scene) with the same tools.
 
 Transform scenes start with `alderstep 1 TICK`. Each scene has 1–256 rows of `NAME PARENT X Z VX` with unique names, zero-based indices, parents before children and -1 for roots. Coordinates are absolute. Reparenting preserves transforms. `scenecli FILE` prints canonical state. Append commands in sequence. Invalid edits exit nonzero without writing partial output. Never redirect into the input file.
 
@@ -143,6 +143,7 @@ Transform scenes start with `alderstep 1 TICK`. Each scene has 1–256 rows of `
 | `delete INDEX` | Remove a leaf and renumber subsequent indices and links. |
 | `set INDEX X Z VX` | Change a transform. |
 | `mesh INDEX NAME.obj` | Bind an OBJ next to the scene. Use `mesh INDEX -` to clear it. |
+| `pose INDEX PERCENT YAW` | Set a bound mesh's scale (10–400 percent) and rotation (0–359 degrees). |
 | `step`, `undo`, `redo` | Advance one tick or navigate the last 64 edits. |
 
 The game reads initial fighter X positions from Hall or racer and gate X/Z positions from River. The preview clock and velocities are editor-only. A game can reject valid generic data, such as a course with unordered gates.
@@ -172,14 +173,16 @@ Open `./build/studio geometry/outpost.scene` to see three nodes sharing the beac
 
 ```sh
 cp geometry/beacon.obj examples/arena/hall.scene build/
-./build/scenecli build/hall.scene mesh 1 beacon.obj undo redo > build/linked.scene
+./build/scenecli build/hall.scene mesh 1 beacon.obj pose 1 125 45 undo redo > build/linked.scene
 ./build/studio build/hall.scene --asset beacon.obj
 ./build/workshop build/linked.scene
 ```
 
-Repeat `--asset NAME.obj` to add choices. The inspector cycles through loaded meshes and an empty slot. It fits the longest dimension to 76 world units. The document caches up to 16 distinct OBJ files, shared across nodes and undo history.
+Repeat `--asset NAME.obj` to add choices. The inspector cycles through loaded meshes and an empty slot. At 100% scale the inspector fits the longest dimension to 76 world units. The document caches up to 16 distinct OBJ files, shared across nodes and undo history.
 
 Version 2 scenes use `alderstep 2 TICK` with a sixth column on every row, either a sibling OBJ filename or `-`. Filenames use lowercase ASCII letters, digits, hyphens and underscores before `.obj`, with a 64-byte total limit. Keep the scene and its referenced files in the same folder when moving them. Missing, malformed and symlinked assets fail to load. Clearing the last binding restores the version 1 format.
+
+Version 3 adds `PERCENT YAW` to each row. Left/Right changes scale by 10 percentage points or yaw by 15 degrees. Only bound meshes accept these edits. An unbound node uses `100 0`. Saving uses the earliest format that represents all edits, so a scene with only default mesh poses still saves as version 2.
 
 Both studio and workshop accept `--asset`. Press F5 in workshop or pass a linked scene to `./build/alderstep`. Hall displays fighter meshes as team-colored markers above the health bars. River mounts them on the racer and gate posts. Root meshes stay at the edited coordinates. Bindings affect drawing only and disappear when you switch to the other game.
 

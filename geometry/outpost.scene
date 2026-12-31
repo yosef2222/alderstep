@@ -1,5 +1,5 @@
-alderstep 2 0
-Outpost -1 0 0 0 beacon.obj
-West 0 -190 -86 0 beacon.obj
-East 0 190 -86 0 beacon.obj
-Scout 0 -120 90 2 -
+alderstep 3 0
+Outpost -1 0 0 0 beacon.obj 200 30
+West 0 -190 -86 0 beacon.obj 110 45
+East 0 190 -86 0 beacon.obj 110 315
+Scout 0 -120 90 2 - 100 0

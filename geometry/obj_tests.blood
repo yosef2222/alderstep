@@ -1,5 +1,12 @@
 namespace geometry
 
+test "yaw rotates a point around the vertical axis without changing height" {
+    let pose = Pose { percent: 100, yaw: 90 }
+    let result = pose.rotation().apply(Point { x: 2.0, y: 1.0, z: 3.0 })
+    assert result.x > 2.999 && result.x < 3.001
+    assert result.y == 1.0 && result.z < -1.999 && result.z > -2.001
+}
+
 test "OBJ positions stay in source units and faces become zero based" {
     let m = parse_obj("# flag\r\n\nv -2.5 0 1\nv 2 0 1\nv 0 3 -1\nf 1 3 2 # back\n")?
     assert m.points().len == 3 && m.triangles().len == 1

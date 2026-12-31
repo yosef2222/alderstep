@@ -32,16 +32,21 @@ def main():
             output = folder / "saved.scene"
             subprocess.run([ROOT / "build/studio", path, "--asset", obj.name, "--smoke", output],
                            cwd=ROOT, timeout=30, check=True)
-            linked = cli("input.scene", "mesh", "0", obj.name, "undo", "redo", "set", "1",
+            linked = cli("input.scene", "mesh", "0", obj.name, "undo", "redo", "pose", "0", "110", "345", "set", "1",
                          start, "0", "0", "step", "parent", "1", "-1")
-            if not linked.startswith(b"alderstep 2 1\n") or linked != output.read_bytes():
+            if not linked.startswith(b"alderstep 3 1\n") or linked != output.read_bytes():
                 raise RuntimeError("The inspector and CLI saved different bindings")
             if cli(output) != linked or cli(path) != original:
                 raise RuntimeError("Round trip or source preservation failed")
             pair = cli(path, "mesh", "0", obj.name, "mesh", "1", obj.name)
             output.write_bytes(pair)
-            if pair.count(b" beacon.obj\n") != 2 or cli(output, "mesh", "1", "-", "mesh", "0", "-") != original:
+            if not pair.startswith(b"alderstep 2 0\n") or pair.count(b" beacon.obj\n") != 2:
+                raise RuntimeError("Default mesh pose changed the version 2 format")
+            if cli(output, "mesh", "1", "-", "mesh", "0", "-") != original:
                 raise RuntimeError("Shared reference or version 1 restoration failed")
+            cli(output, "pose", "1", "-1", "55", reject=True)
+            pair = cli(output, "pose", "1", "125", "45")
+            output.write_bytes(pair)
             if game == "checkpoints/river":
                 pair = cli(output, "mesh", "2", obj.name)
                 output.write_bytes(pair)
