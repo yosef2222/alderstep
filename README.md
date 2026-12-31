@@ -1,6 +1,6 @@
 # Alderstep
 
-**A general-purpose game engine experiment in [Blood](https://github.com/anomalyco/blood).** This development branch includes a headless simulation, two portable trace programs, Linux desktop games, a scene editor and local network demonstrations.
+**A general-purpose game engine experiment in [Blood](https://github.com/anomalyco/blood).** This development branch includes a headless simulation, two portable trace programs, desktop games, a scene editor and local network demonstrations.
 
 [Design and milestones](Alderstep-Prompt.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
@@ -19,7 +19,7 @@ Open [the trace viewer](docs/trace-viewer.html) in a browser after downloading t
 
 The [motion table](engine/motion.blood) supports creation, removal and safe slot reuse. The headless examples share motion and point-crossing queries. Their scoring rules live in the games.
 
-The development workspace passes 50 tests on Linux x86-64 under WSL2 and 50 VM tests on Windows x86-64. CI also builds the headless examples on Windows Server 2022 and runs 14 native tests there. Both native platforms and both browser modules match the original eight-tick traces. The graphical client requires Linux GLX.
+The development workspace passes 50 tests on Linux x86-64 under WSL2 and 50 VM tests on Windows x86-64. Both native platforms and both browser modules match the original eight-tick traces. The desktop package selects GLX on Linux and WGL on Windows. The standalone WGL probe passed on Intel Iris Xe.
 
 See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 
@@ -79,9 +79,18 @@ In the viewer, choose one of those files. For the expected results, see [duel](e
 
 For the full local integration suite run `bash tools/verify.sh` after installing the Linux desktop and browser dependencies below. It runs software rendering on virtual displays and leaves the larger scale probe separate.
 
-## Play the Linux prototype
+## Play on the desktop
 
-The optional [desktop package](desktop/) uses X11, GLX and compatibility OpenGL. Install the X11 and GL development headers, Xvfb, xauth, fixed X fonts and Mesa software rendering support. On Debian these are `libx11-dev libgl-dev libglx-dev xvfb xauth xfonts-base libgl1-mesa-dri`. Run the following from the root with a working X display for the interactive client.
+On Windows x86-64, use an x64 Visual Studio developer shell with LLVM Clang, the Windows SDK, Python 3.9+ and Blood 0.0.28. Run these commands in PowerShell. The desktop checks open short-lived windows and write temporary copies of the edited scenes.
+
+```powershell
+python tools/check.py --native
+python tools/desktop.py
+.\build\alderstep.exe
+.\build\studio.exe geometry\outpost.scene
+```
+
+On Linux, the optional [desktop package](desktop/) uses X11, GLX and compatibility OpenGL. Install the X11 and GL development headers, Xvfb, xauth, fixed X fonts and Mesa software rendering support. On Debian these are `libx11-dev libgl-dev libglx-dev xvfb xauth xfonts-base libgl1-mesa-dri`. Run the following from the root with a working X display for the interactive client.
 
 ```sh
 bash tools/desktop.sh
@@ -90,7 +99,7 @@ bash tools/desktop.sh
 
 In Ash Hall use A/D to move, Space to thrust and Shift to guard. Raise guard within four ticks of impact to parry. Q/E rotate the camera and T toggles the sweep trace. Press Tab for River Gates. Steer with WASD through each highlighted gate from left to right. R resets the scene, P pauses, period steps once and Escape closes the window.
 
-The Blood client owns input mapping, scenes, camera and the fixed clock. [The C bridge](desktop/glx.c) owns one GLX context, window, font display lists and colormap on the calling thread. Close releases these before a new window opens. This backend links system libraries and vendors no renderer or game assets. The headless core uses none of them.
+The Blood client owns input mapping, scenes, camera and the fixed clock. The [Linux](desktop/glx.c) and [Windows](desktop/wgl.c) bridges share [drawing code](desktop/drawing.h). Each owns one window, context and font on the calling thread. Closing releases these and any preview buffers. GLX composites the inspector with a framebuffer texture. WGL uses a pixel copy so the system OpenGL 1.1 driver can draw the inspector. Both use system libraries. The headless core uses none of them.
 
 ## Run the browser comparison
 

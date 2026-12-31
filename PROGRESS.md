@@ -119,3 +119,11 @@ The Outpost scene shows three instances with two scales and three angles using a
 ## Scene trace comparison
 
 [Both jobs](https://github.com/yosef2222/alderstep/actions/runs/52913648181) passed for `9b0865c`. The generated offline viewer compares two 13-frame Outpost runs. Chromium located Scout's velocity change at tick 6 and the first position change at tick 7. The [browser checks](tools/scene-viewer-test.js) cover equal inputs, missing frames, malformed records, markup in names, consecutive ticks near the unsigned limit and reset during a read. The check supplies file text in memory because Chromium can dump the page before asynchronous disk reads complete. Both WebAssembly examples matched native output and the original fixtures. All 50 Linux native tests passed.
+
+The default Chromium launcher on the hosted Ubuntu runner aborted during startup on `f9eaadf`. Selecting the installed Google Chrome binary explicitly passed [both jobs](https://github.com/yosef2222/alderstep/actions/runs/52915503495) at `4c19b06`.
+
+## Windows desktop bridge
+
+The [standalone C probe](tools/wgl-smoke.c) compiled under WSL with MinGW GCC 15 and ran locally on Windows with OpenGL 4.6, Intel Iris Xe driver 31.0.101.4502. Two hidden windows opened in sequence. Both passed depth, resize, key down and release, focus loss, mouse clicks, viewport replacement, pixel readback, timing, close and resource cleanup. The input messages went to the probe's own window. Physical controls remain untested.
+
+After extracting shared OpenGL drawing, both Linux games and all three inspector scenes passed the portable checks under Xvfb. The Linux native and Windows VM suites passed 50 tests. The hosted Windows job now requests full native tests and runs the same game and editor scripts as Linux.

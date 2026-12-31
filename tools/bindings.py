@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import tempfile
 
-from check import ROOT
+from check import ROOT, executable
 
 
 def main():
@@ -14,10 +14,17 @@ def main():
         obj = folder / "beacon.obj"
         shutil.copyfile(ROOT / "geometry/beacon.obj", obj)
         (folder / "invalid.obj").write_text("f 1 1 1\n", encoding="ascii")
-        (folder / "link.obj").symlink_to(obj)
+        bad_names = ["../beacon.obj", "missing.obj", "invalid.obj", str(obj)]
+        try:
+            (folder / "link.obj").symlink_to(obj)
+            bad_names.append("link.obj")
+        except OSError as error:
+            if getattr(error, "winerror", None) != 1314:
+                raise
+            print("Symlink rejection skipped because the Windows account cannot create links")
 
         def cli(*args, reject=False):
-            run = subprocess.run([ROOT / "build/scenecli", *args], cwd=work,
+            run = subprocess.run([executable("scenecli"), *args], cwd=work,
                                  capture_output=True, timeout=10)
             if reject:
                 if run.returncode <= 0 or run.stdout:
@@ -31,7 +38,7 @@ def main():
             shutil.copyfile(ROOT / f"examples/{game}.scene", path)
             original = cli(path)
             output = folder / "saved.scene"
-            subprocess.run([ROOT / "build/studio", path, "--asset", obj.name, "--smoke", output],
+            subprocess.run([executable("studio"), path, "--asset", obj.name, "--smoke", output],
                            cwd=ROOT, timeout=30, check=True)
             linked = cli("input.scene", "mesh", "0", obj.name, "undo", "redo", "pose", "0", "110", "345", "set", "1",
                          start, "0", "0", "step", "parent", "1", "-1")
@@ -51,11 +58,11 @@ def main():
             if game == "checkpoints/river":
                 pair = cli(output, "mesh", "2", obj.name)
                 output.write_bytes(pair)
-            subprocess.run([ROOT / "build/workshop", output, "--smoke"], check=True, timeout=30)
+            subprocess.run([executable("workshop"), output, "--smoke"], check=True, timeout=30)
             if output.read_bytes() != pair:
                 raise RuntimeError("Preview changed the scene on disk")
 
-        for bad in ("link.obj", "../beacon.obj", "missing.obj", "invalid.obj", str(obj)):
+        for bad in bad_names:
             cli(path, "step", "mesh", "1", bad, reject=True)
         bundle = folder / "moved"
         bundle.mkdir()

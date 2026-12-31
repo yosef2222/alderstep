@@ -1,4 +1,4 @@
-name: Headless checks
+name: Engine and desktop checks
 on:
   push:
   pull_request:
@@ -87,12 +87,17 @@ jobs:
         run: |
           blood --version
           blood test --engine vm
-      - name: Compile the headless engine and compare both native Windows traces
+      - name: Compile native Windows tests and exercise WGL, both games and the editor
         shell: pwsh
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (!$vs) { throw "Visual C++ workload missing" }
           & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $PSNativeCommandUseErrorActionPreference = $true
           clang.exe --version
-          python tools/check.py --headless-native
+          python tools/check.py --native
+          New-Item -ItemType Directory -Force build | Out-Null
+          clang.exe -std=c11 -O2 -Wall -Wextra -Werror tools/wgl-smoke.c -o build/wgl-smoke.exe user32.lib gdi32.lib opengl32.lib
+          & .\build\wgl-smoke.exe
+          python tools/desktop.py

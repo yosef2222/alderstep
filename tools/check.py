@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 APPS = ("duel", "checkpoints")
 
 
+def executable(name):
+    return ROOT / "build" / (name + (".exe" if sys.platform == "win32" else ""))
+
+
 def expected_rows(app):
     """Independent specification based on absolute tick numbers."""
     total = 0

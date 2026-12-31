@@ -4,5 +4,6 @@ Package {
     ffi: Ffi {
         symbols: ["ald_*"]
         linux: Link { c_sources: ["glx.c"], libs: ["X11", "GL", "m"] }
+        windows: Link { c_sources: ["wgl.c"], libs: ["user32", "gdi32", "opengl32"] }
     }
 }
