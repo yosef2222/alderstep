@@ -54,3 +54,39 @@ jobs:
         run: |
           bash tools/desktop.sh
           bash tools/editor.sh
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      BLOOD_TOOLCHAIN_AUTO: "0"
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install pinned Windows Blood release
+        shell: pwsh
+        run: |
+          $archive = "blood-0.0.28-windows-x86_64.zip"
+          $path = Join-Path $env:RUNNER_TEMP $archive
+          $sdk = Join-Path $env:RUNNER_TEMP "blood-sdk"
+          Invoke-WebRequest "https://github.com/anomalyco/blood/releases/download/v0.0.28/$archive" -OutFile $path
+          $digest = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+          if ($digest -ne "096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b") {
+            throw "Unexpected Windows release digest"
+          }
+          Expand-Archive -LiteralPath $path -DestinationPath $sdk
+          Join-Path $sdk "bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: Run the full workspace on the Windows VM
+        run: |
+          blood --version
+          blood test --engine vm
+      - name: Compile the headless engine and compare both native Windows traces
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw "Visual C++ workload missing" }
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          clang.exe --version
+          python tools/check.py --headless-native

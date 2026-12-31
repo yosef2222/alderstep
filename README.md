@@ -58,7 +58,9 @@ The full workspace links the desktop bridge for scene and workshop tests. Instal
 python3 tools/check.py --native
 ```
 
-That runs `blood check` and `blood test`, builds both programs, executes each in a temporary directory, and compares their output to the checked-in traces. CI also compiles and tests the library outside the workspace. To reproduce the isolated check with Blood 0.0.28 on your PATH, run
+For just the engine and two portable executables, use `python3 tools/check.py --headless-native`. This still typechecks the workspace. It selects the core and both examples for native testing and compares their output to the same fixtures. On Windows x86-64 use `python tools/check.py --headless-native` from an x64 Visual Studio developer shell with LLVM Clang and the Windows SDK on the build path. Use `blood test --engine vm` for the whole workspace without compiling the Linux window bridge.
+
+Both native commands run `blood check` and `blood test`, build both programs, execute each in a temporary directory, and compare their output to the checked-in traces. CI also compiles and tests the library outside the workspace. To reproduce the isolated check with Blood 0.0.28 on your PATH, run
 
 ```sh
 core="$(mktemp -d)"

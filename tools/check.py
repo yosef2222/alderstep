@@ -38,11 +38,12 @@ def check_reference(app):
     return text
 
 
-def run_native(fixtures):
+def run_native(fixtures, headless=False):
     if not shutil.which("blood"):
         raise ValueError("Blood is missing from PATH. See the toolchain instructions in README.md.")
-    for command in ("check", "test"):
-        subprocess.run(["blood", command], check=True, cwd=ROOT)
+    subprocess.run(["blood", "check"], check=True, cwd=ROOT)
+    targets = ["engine", "examples/duel", "examples/checkpoints"] if headless else []
+    subprocess.run(["blood", "test", *targets, "--engine", "native"], check=True, cwd=ROOT)
     with tempfile.TemporaryDirectory() as tmp:
         for app, expected in fixtures.items():
             name = app + (".exe" if sys.platform == "win32" else "")
@@ -60,11 +61,14 @@ def run_native(fixtures):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--native", action="store_true", help="also compile, test and compare live output")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--native", action="store_true", help="compile and test the workspace and compare live output")
+    group.add_argument("--headless-native", action="store_true",
+                       help="native tests and executable comparisons for the core and two portable examples")
     args = parser.parse_args()
     fixtures = {app: check_reference(app) for app in APPS}
-    if args.native:
-        run_native(fixtures)
+    if args.native or args.headless_native:
+        run_native(fixtures, headless=args.headless_native)
     else:
         print("Reference data only. No Blood code executed. Use --native for a full check.")
 
