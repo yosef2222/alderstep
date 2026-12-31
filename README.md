@@ -102,6 +102,14 @@ If a player process crashes, the launcher tries one restart on the same local UD
 
 Run `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24 -noreset' python3 tools/live.py --check` to compare both clients with the host. A second run exits one player after the first two hits, restores that seat and verifies an additional hit by the replacement. A third run repeats recovery on the other client while delaying and dropping datagrams in both directions. The final run checks timeout behavior with a missing peer.
 
+For an optional Linux contention test, run
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24 -noreset' python3 tools/live_stress.py
+```
+
+The test pins the host and a bounded CPU worker to one logical CPU for up to 25 seconds. It starts a rendered opponent twice more on the same seat, pauses it for 60 ticks, then suspends it until the host times out. Only test child processes are interrupted. The normal launcher still makes one automatic restart attempt per player.
+
 ## Replay a network duel
 
 `python3 tools/network.py` starts a headless Blood server and two client processes on localhost for each of five recorded exchanges. The server assigns roles by connection, accepts input rather than damage, holds 16 ticks of history and replays both players together when late input arrives. Clients predict their own commands, reconcile snapshots and compute an interpolated remote position. The harness compares final fighter state.
