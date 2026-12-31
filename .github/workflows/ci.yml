@@ -51,7 +51,11 @@ jobs:
       - name: Check two-client reconciliation over loopback
         run: python3 tools/network.py
       - name: Compare both WebAssembly runs and inspect scene traces in Chrome
-        run: BLOOD_WASM_LD="$(command -v wasm-ld-18)" python3 tools/browser.py --check
+        run: |
+          export BLOOD_WASM_LD=/usr/bin/wasm-ld-18
+          export CHROMIUM=/usr/bin/google-chrome
+          "$CHROMIUM" --version
+          python3 tools/browser.py --check
       - name: Exercise native windows, the editor and game previews under Xvfb
         run: |
           bash tools/desktop.sh

@@ -55,7 +55,7 @@ def verify(html, demo, folder):
                           "--dump-dom", page.as_uri()],
                          capture_output=True, timeout=45, encoding="utf-8")
     if run.returncode or any(f'data-match="{app}"' not in run.stdout for app in APPS):
-        raise SystemExit(run.stderr[-1500:] + run.stdout.partition('id="wasm"')[2][:1000])
+        raise SystemExit(run.stderr[:1800] + run.stdout.partition('id="wasm"')[2][:1000])
     print("Chromium: both WebAssembly traces match native and both fixtures")
     if 'data-scene-check="pass"' not in run.stdout:
         raise SystemExit("Scene check failed: " + run.stdout.partition('id="verdict"')[2][:1000])
