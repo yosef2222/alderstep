@@ -17,3 +17,26 @@ test "a short input survives a sub-tick frame but not a reset or pause" {
     s.update(0, desktop.PAUSE, 500000)
     assert s.bout.tick == 11 && !s.paused && s.bout.left.swing == 0
 }
+
+test "visual bindings leave combat, steering and gate scoring unchanged" {
+    let hall = editor.parse("alderstep 2 0\nHall -1 0 0 0 beacon.obj\nPike 0 -72 0 0 beacon.obj\nSentry 0 72 0 0 -\n")?
+    let normal = Session.new()
+    let linked = Session.new()
+    assert linked.import_scene(hall)
+    for i in 0..60u64 {
+        let flags = if i == 0 { desktop.ACTION } else { 0u32 }
+        linked.step(flags)
+        normal.step(flags)
+        assert linked.bout == normal.bout
+    }
+    let river = editor.parse("alderstep 2 0\nRiver -1 0 0 0 -\nRacer 0 -320 0 0 beacon.obj\nGate1 0 -210 -60 0 beacon.obj\nGate2 0 -65 60 0 -\nGate3 0 80 -60 0 -\nGate4 0 225 60 0 -\n")?
+    assert linked.import_scene(river)
+    normal.controls(desktop.SWITCH)
+    for i in 0..50u64 {
+        let flags = if i < 15 { desktop.UP } else { desktop.RIGHT }
+        linked.step(flags)
+        normal.step(flags)
+        assert linked.x == normal.x && linked.z == normal.z && linked.gates == normal.gates
+    }
+    assert linked.gates == 1
+}

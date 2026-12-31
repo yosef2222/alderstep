@@ -113,3 +113,33 @@ pub fn draw(s: Session, elapsed: u64) needs { desktop.Window } {
     label(22, desktop.Window.height() - 20, 0xe9f0e9,
         "$mode     Tab  scene     R  reset     P  pause     .  step     Esc  quit     Frame  $elapsed us")
 }
+
+/// A model follows its actor or gate. Only the renderer sees the mesh.
+/// Switching games hides attachments until the original scene is active.
+pub fn draw_bound(s: Session, elapsed: u64, d: editor.Document) needs { desktop.Window } {
+    draw(s, elapsed)
+    if s.course != (d.nodes()[0].name == "River") { return }
+    for i in 0..d.count() {
+        let .Some(slot) = d.asset_index(d.nodes()[i].mesh) else { continue }
+        let mesh = d.assets()[slot].mesh
+        if i == 0 {
+            let t = d.values()[0]
+            meshview.draw(mesh, t.x.to_f32(), 1.0, t.z.to_f32(), 76.0, false, 0x9de8d2)
+        } else if !s.course {
+            let f = if i == 1 { s.bout.left } else { s.bout.right }
+            if f.health > 0 {
+                meshview.draw(mesh, f.x.to_f32(), 124.0, 0.0, 39.0, false,
+                    if i == 1 { 0x3cd1c2 } else { 0xf57754 })
+            }
+        } else if i == 1 {
+            meshview.draw(mesh, s.x.to_f32(), 29.0, s.z.to_f32(), 32.0, false, 0xffc971)
+        } else if i <= 5 {
+            let gate = i - 2
+            let color: u32 = if gate == s.gates { 0xffd579 } else { 0x87a5ac }
+            for offset in [-46i64, 46] {
+                meshview.draw(mesh, s.gate_x[gate].to_f32(), 15.0,
+                    (s.gate_z[gate] + offset).to_f32(), 48.0, false, color)
+            }
+        }
+    }
+}

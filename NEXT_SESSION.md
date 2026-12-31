@@ -18,6 +18,6 @@ The simulation queue is table-local. Snapshots capture motion at tick boundaries
 
 ## Next checks
 
-The latest verified state includes 43 tests, local peer recovery, undoable mesh bindings and hierarchy edits, and in-window game previews. Native Windows compilation needs the development tools listed in [progress](PROGRESS.md). CI passed the GLX setup fix on develop. Check the latest commit's run separately.
+The latest verified state includes 44 tests, local peer recovery, undoable mesh bindings and hierarchy edits, and in-window game previews with attached models. Native Windows compilation needs the development tools listed in [progress](PROGRESS.md). CI passed the GLX setup fix on develop. Check the latest commit's run separately.
 
-The live launcher restarts a failed client once on its original loopback port. Its checks exercise both direct and delayed recovery. A missing player still times out after five seconds. Round reset waits until the knockout leaves the 16-tick history and retains the global sequence. The next editor increment is displaying bound models during play. Keep the benchmark workloads and editor independent of private game assets.
+The live launcher restarts a failed client once on its original loopback port. Its checks exercise both direct and delayed recovery. A missing player still times out after five seconds. Round reset waits until the knockout leaves the 16-tick history and retains the global sequence. The next network check is repeated player failure under CPU contention. Keep the benchmark workloads and editor independent of private game assets.

@@ -3,9 +3,11 @@ namespace play
 pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env }
     fails { std.sys.IoError, std.Malformed, editor.Invalid } {
     let session = scenes.Session.new()
+    let document: Option<editor.Document> = .None
     if std.sys.Env.arg(0) is .Some(path) {
         let scene = editor.load(path)?
         if !session.import_scene(scene) { return 2 }
+        document = .Some(move scene)
     }
     provide { desktop.Window } {
         if !desktop.Window.open(1080, 680) { return 1 }
@@ -20,7 +22,8 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env }
             let pressed = held & (held ^ last)
             last = held
             session.update(held, pressed, elapsed)
-            scenes.draw(session, elapsed)
+            if document is .Some(d) { scenes.draw_bound(session, elapsed, d) }
+            else { scenes.draw(session, elapsed) }
             desktop.Window.present()
             let spent = desktop.Window.now_us() - now
             if spent < 16667 { desktop.Window.wait_us(16667 - spent) }

@@ -40,7 +40,7 @@ priv fn Workshop.frame(mut w: Workshop, mut d: editor.Document, path: str, held:
     if toggle { w.toggle(d) }
     if w.running {
         if !toggle { w.session.update(held, pressed, elapsed) }
-        scenes.draw(w.session, elapsed)
+        scenes.draw_bound(w.session, elapsed, d)
     } else {
         let keys = if toggle { 0u32 } else { pressed }
         if !w.inspector.frame(mut d, path, keys, elapsed)? { return false }
@@ -60,6 +60,14 @@ priv fn smoke(mut w: Workshop, mut d: editor.Document, path: str) -> u8
     let _ = desktop.Window.poll()
     if !w.frame(mut d, path, 0, 0, 0)? || !w.running { return 6 }
     if desktop.Window.pixels() < 15 { return 7 }
+    if d.nodes()[0].mesh == "beacon.obj" {
+        let y = if w.session.course { 340i32 } else { 380i32 }
+        let attached = desktop.Window.rgb(600, y)
+        scenes.draw(w.session, 0)
+        if desktop.Window.rgb(600, y) == attached { return 14 }
+        scenes.draw_bound(w.session, 0, d)
+        if desktop.Window.rgb(600, y) != attached { return 15 }
+    }
     desktop.Window.present()
     let _ = desktop.Window.poll()
     let spawn = d.values()[1].x
@@ -76,11 +84,19 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env }
     fails { std.sys.IoError, std.Malformed, editor.Invalid } {
     let .Some(path) = std.sys.Env.arg(0) else { return 1 }
     let d = editor.load(path)?
+    let arg = 1u64
+    while std.sys.Env.arg(arg).unwrap_or("") == "--asset" {
+        let .Some(name) = std.sys.Env.arg(arg + 1) else { return 1 }
+        d.load_mesh(path, name)?
+        arg += 2
+    }
+    let check = std.sys.Env.arg(arg).unwrap_or("") == "--smoke"
+    if !check && std.sys.Env.arg(arg).is_some() { return 1 }
     let w = Workshop.new()
     provide { desktop.Window } {
         if !desktop.Window.open(1200, 680) { return 2 }
         defer desktop.Window.close()
-        if std.sys.Env.arg(1).unwrap_or("") == "--smoke" { return smoke(mut w, mut d, path)? }
+        if check { return smoke(mut w, mut d, path)? }
         let last = desktop.Window.now_us()
         let previous: u32 = 0
         while true {

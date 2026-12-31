@@ -42,6 +42,9 @@ def main():
             output.write_bytes(pair)
             if pair.count(b" beacon.obj\n") != 2 or cli(output, "mesh", "1", "-", "mesh", "0", "-") != original:
                 raise RuntimeError("Shared reference or version 1 restoration failed")
+            if game == "checkpoints/river":
+                pair = cli(output, "mesh", "2", obj.name)
+                output.write_bytes(pair)
             subprocess.run([ROOT / "build/workshop", output, "--smoke"], check=True, timeout=30)
             if output.read_bytes() != pair:
                 raise RuntimeError("Preview changed the scene on disk")

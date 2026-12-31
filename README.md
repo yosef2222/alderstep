@@ -19,7 +19,7 @@ Open [the trace viewer](docs/trace-viewer.html) in a browser after downloading t
 
 The [motion table](engine/motion.blood) supports creation, removal and safe slot reuse. The headless examples share motion and point-crossing queries. Their scoring rules live in the games.
 
-The development workspace passes 43 tests on Linux x86-64 under WSL2 and 43 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
+The development workspace passes 44 tests on Linux x86-64 under WSL2 and 44 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
 
 See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 
@@ -162,11 +162,14 @@ Open `./build/studio geometry/outpost.scene` to see three nodes sharing the beac
 cp geometry/beacon.obj examples/arena/hall.scene build/
 ./build/scenecli build/hall.scene mesh 1 beacon.obj undo redo > build/linked.scene
 ./build/studio build/hall.scene --asset beacon.obj
+./build/workshop build/linked.scene
 ```
 
 Repeat `--asset NAME.obj` to add choices. The inspector cycles through loaded meshes and an empty slot. It fits the longest dimension to 76 world units. The document caches up to 16 distinct OBJ files, shared across nodes and undo history.
 
 Version 2 scenes use `alderstep 2 TICK` with a sixth column on every row, either a sibling OBJ filename or `-`. Filenames use lowercase ASCII letters, digits, hyphens and underscores before `.obj`, with a 64-byte total limit. Keep the scene and its referenced files in the same folder when moving them. Missing, malformed and symlinked assets fail to load. Clearing the last binding restores the version 1 format.
+
+Both studio and workshop accept `--asset`. Press F5 in workshop or pass a linked scene to `./build/alderstep`. Hall displays fighter meshes as team-colored markers above the health bars. River mounts them on the racer and gate posts. Root meshes stay at the edited coordinates. Bindings affect drawing only and disappear when you switch to the other game.
 
 ## Watch and measure Tarnwatch
 
