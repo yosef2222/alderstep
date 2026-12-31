@@ -2,7 +2,9 @@
 
 The [raw results](scale-linux.csv) come from one Linux x86-64 run on an Intel Core i5-12500H under WSL2, with 16 logical processors exposed and about 7.6 GiB of guest RAM. Blood 0.0.28 used `--release` with Debian Clang 19.1.7. The rendering process used Mesa software OpenGL under Xvfb at 1080 by 680. These numbers describe a small prototype on this host.
 
-Tarnwatch has two teams, three control points and opposing ramparts. Each actor chooses a post every 120 ticks. Support within a radius of 42 advances capture. A viewer receives only actors within 180 units. Near actors use animated legs and far actors use a single box. No collision solver, mesh skinning or complex AI runs here.
+Tarnwatch has two teams, three control points and opposing ramparts. Each actor chooses a post every 120 ticks. Support within a radius of 42 advances capture. A viewer receives only actors within 180 units. Near actors use animated legs and far actors use a single box.
+
+The measurements below predate bridge routing. In the current [terrain model](../examples/siege/terrain.blood) each team has two ranks of 16 distinct spawn points. Units leave six units of clearance from open water and bridge edges. They approach a bridge along their own bank, cross within its deck and leave at the far bank. Changing destination mid-crossing can reverse direction. Units can overlap each other. The benchmark excludes character collision resolution and mesh skinning.
 
 ## Reproduce
 

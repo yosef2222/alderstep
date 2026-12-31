@@ -18,7 +18,9 @@ The simulation queue is table-local. Snapshots capture motion at tick boundaries
 
 ## Next checks
 
-The latest verified state includes 50 tests, local peer recovery, undoable mesh bindings, per-node scale and yaw, F5 previews and JSON scene traces. The hosted Windows job runs the full VM suite and `python tools/check.py --headless-native` with an x64 Visual Studio developer shell. The local Windows machine still lacks that toolchain. Check the latest commit's run separately.
+The desktop revision at `18e9f00` includes local peer recovery, undoable mesh bindings, per-node scale and yaw, F5 previews and JSON scene traces. The local Windows machine lacks the Visual C++ workload for a full native Blood link. Check the latest GitHub run separately.
+
+Tarnwatch's [routing](examples/siege/terrain.blood) and renderer now share river and bridge dimensions. Preserve the earlier CSV as a historical baseline. Re-run all 15 stages after a traversal change and compare scores within each actor count across bots, TCP and rendering. Unit-to-unit separation remains open.
 
 Run `./build/scenecli --trace geometry/outpost.scene 240` for the initial snapshot and 240 preview steps. [The schema](tools/scene/export.blood) is independent of the scene storage version. Compare two JSONL traces in the [offline viewer](docs/trace-viewer.html). Build the page with `python3 tools/browser.py --check` to include the WebAssembly runs and the **Try Outpost** sample. Keep the two original CSV fixtures independent.
 

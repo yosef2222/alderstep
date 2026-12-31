@@ -7,9 +7,9 @@ priv fn block(x: f32, y: f32, z: f32, w: f32, h: f32, d: f32, c: u32) needs { de
 priv fn draw(f: siege.Field) needs { desktop.Window } {
     desktop.Window.begin(0x192a34, 41.0, -9.0, 608.0, 20.0)
     block(0.0, -14.0, 0.0, 766.0, 20.0, 430.0, 0x42695b)
-    block(0.0, -3.0, 0.0, 84.0, 2.0, 430.0, 0x3f809a)
+    block(0.0, -3.0, 0.0, siege.RIVER_HALF.to_f32() * 2.0, 2.0, 430.0, 0x3f809a)
     for i in 0..3u64 {
-        block(0.0, -1.0, i.to_f32() * 136.0 - 124.0, 108.0, 4.0, 52.0, 0xc3a273)
+        block(0.0, -1.0, siege.BRIDGES[i].to_f32(), 108.0, 4.0, siege.DECK_HALF.to_f32() * 2.0, 0xc3a273)
         let p = siege.POSTS[i]
         let c: u32 = if f.progress[i] > 0 { 0x56caca } else if f.progress[i] < 0 { 0xe07652 } else { 0xf6d492 }
         block(p.x.to_f32(), 1.0, p.z.to_f32(), 78.0, 4.0, 78.0, c)

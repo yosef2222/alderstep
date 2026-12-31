@@ -1,0 +1,68 @@
+namespace siege
+
+/// Keep the river, decks and six-unit actor clearance in the map definition.
+pub const RIVER_HALF: i64 = 42
+pub const DECK_HALF: i64 = 26
+pub const BRIDGES: [i64; 3] = [-124, 62, 148]
+priv const BANK: i64 = RIVER_HALF + 6
+priv const LANE: i64 = DECK_HALF - 6
+
+priv fn on_deck(z: i64, center: i64) -> bool {
+    z >= center - LANE && z <= center + LANE
+}
+
+pub fn walkable(p: Point) -> bool {
+    if p.x < -314 || p.x > 314 || p.z < -185 || p.z > 185 { return false }
+    if p.x <= -BANK || p.x >= BANK { return true }
+    for z in BRIDGES { if on_deck(p.z, z) { return true } }
+    false
+}
+
+priv fn approach(x: i64, target: i64) -> i64 {
+    if target - x > 4 { x + 4 } else if x - target > 4 { x - 4 } else { target }
+}
+
+priv fn toward(p: Point, x: i64, z: i64) -> Point {
+    Point { x: approach(p.x, x), z: approach(p.z, z) }
+}
+
+priv fn distance(a: i64, b: i64) -> i64 {
+    if a < b { b - a } else { a - b }
+}
+
+/// Minimize travel along the banks. Break ties in favor of the nearer entry.
+priv fn crossing(z: i64, goal: Point) -> i64 {
+    let best = BRIDGES[0]
+    let cost: i64 = 2000
+    for b in BRIDGES {
+        if goal.x > -BANK && goal.x < BANK && on_deck(goal.z, b) { return b }
+        let entry = distance(z, b)
+        let total = entry + distance(goal.z, b)
+        if total < cost || (total == cost && entry < distance(z, best)) {
+            best = b
+            cost = total
+        }
+    }
+    best
+}
+
+/// Steps end at the bank before changing direction. An order change on a
+/// bridge can reverse travel, but cannot move a unit sideways into the water.
+priv fn travel(p: Point, goal: Point) -> Point {
+    if (p.x <= -BANK && goal.x <= -BANK) || (p.x >= BANK && goal.x >= BANK) {
+        return toward(p, goal.x, goal.z)
+    }
+    if p.x > -BANK && p.x < BANK {
+        if goal.x > -BANK && goal.x < BANK {
+            for b in BRIDGES {
+                if on_deck(p.z, b) && on_deck(goal.z, b) { return toward(p, goal.x, goal.z) }
+            }
+            return toward(p, if p.x < 0 { -BANK } else { BANK }, p.z)
+        }
+        return toward(p, if goal.x < 0 { -BANK } else { BANK }, p.z)
+    }
+    let shore = if p.x < 0 { -BANK } else { BANK }
+    let lane = crossing(p.z, goal)
+    if p.x != shore || p.z != lane { return toward(p, shore, lane) }
+    toward(p, goal.x, lane)
+}

@@ -28,3 +28,77 @@ test "all supported scale stages produce valid relevant packets" {
         }
     }
 }
+
+test "river and rampart collision includes the actor footprint" {
+    assert walkable(Point { x: -48, z: 0 }) && walkable(Point { x: 48, z: 0 })
+    assert !walkable(Point { x: -47, z: 0 }) && !walkable(Point { x: 47, z: 0 })
+    assert !walkable(Point { x: -315, z: 0 }) && !walkable(Point { x: 0, z: 186 })
+    for z in BRIDGES {
+        assert walkable(Point { x: 0, z: z - 20 }) && walkable(Point { x: 0, z: z + 20 })
+        assert !walkable(Point { x: 0, z: z - 21 }) && !walkable(Point { x: 0, z: z + 21 })
+    }
+}
+
+priv fn check_motion(p: Point, next: Point) {
+    assert walkable(next)
+    assert next.x >= p.x - 4 && next.x <= p.x + 4
+    assert next.z >= p.z - 4 && next.z <= p.z + 4
+    // Both other corners of the swept rectangle must also be on solid ground.
+    assert walkable(Point { x: next.x, z: p.z })
+    assert walkable(Point { x: p.x, z: next.z })
+}
+
+test "every bridge carries units in both directions and supports a new order midway" {
+    for z in BRIDGES {
+        for side in [-1i64, 1] {
+            let p = Point { x: 64 * side, z }
+            let other = Point { x: -64 * side, z }
+            for _ in 0..32u64 {
+                let next = travel(p, other)
+                check_motion(p, next)
+                assert next.z == z
+                p = next
+            }
+            assert p == other
+            p = Point { x: 12 * side, z }
+            for _ in 0..88u64 {
+                let next = travel(p, POSTS[1])
+                check_motion(p, next)
+                p = next
+            }
+            assert p == POSTS[1]
+        }
+    }
+}
+
+test "64 distinct spawns can reach every objective without crossing open water" {
+    let f = Field.new(64)
+    for i in 0..64u64 {
+        assert walkable(f.units[i])
+        for j in 0..i { assert f.units[i] != f.units[j] }
+        for post in POSTS {
+            let p = f.units[i]
+            for _ in 0..160u64 {
+                let next = travel(p, post)
+                check_motion(p, next)
+                p = next
+                if p == post { break }
+            }
+            assert p == post
+        }
+    }
+}
+
+test "reversing team orders over water holds the lane until both reach shore" {
+    let f = Field.new(2)
+    for _ in 0..75u64 { assert f.step([2, 0]) }
+    for p in f.units { assert p.x == 0 && p.z == BRIDGES[0] }
+    for _ in 0..12u64 {
+        assert f.step([0, 2])
+        for p in f.units { assert p.z == BRIDGES[0] }
+    }
+    assert f.units[0].x == -48 && f.units[1].x == 48
+    for _ in 0..70u64 { assert f.step([0, 2]) }
+    assert near(f.units[0], POSTS[0], 42) && near(f.units[1], POSTS[2], 42)
+    assert f.red > 0 && f.blue > 0
+}

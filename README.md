@@ -212,7 +212,7 @@ Both studio and workshop accept `--asset`. Press F5 in workshop or pass a linked
 
 ## Watch and measure Tarnwatch
 
-Run `blood run field.main -- 32` on Linux with an X display to watch two teams contest three posts. Escape quits. The [scale probe](docs/scale.md) compares 2, 8, 16, 32 and 64 actors across separate headless bot, loopback and rendered workloads.
+Run `blood run field.main -- 32` on Linux with an X display to watch two teams contest three posts. The units approach one of three bridges before entering the river corridor. A new order can turn them back mid-crossing. Escape quits. The [scale probe](docs/scale.md) compares 2, 8, 16, 32 and 64 actors across separate headless bot, loopback and rendered workloads.
 
 ## Extend the project
 

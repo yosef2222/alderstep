@@ -127,3 +127,9 @@ The default Chromium launcher on the hosted Ubuntu runner aborted during startup
 The [standalone C probe](tools/wgl-smoke.c) compiled under WSL with MinGW GCC 15 and ran locally on Windows with OpenGL 4.6, Intel Iris Xe driver 31.0.101.4502. Two hidden windows opened in sequence. Both passed depth, resize, key down and release, focus loss, mouse clicks, viewport replacement, pixel readback, timing, close and resource cleanup. The input messages went to the probe's own window. Physical controls remain untested.
 
 After extracting shared OpenGL drawing, both Linux games and all three inspector scenes passed the portable checks under Xvfb. The Linux native and Windows VM suites passed 50 tests. The hosted Windows job now requests full native tests and runs the same game and editor scripts as Linux.
+
+## Tarnwatch crossings
+
+The simulation and renderer share the three deck positions and river width. A second rank removes duplicate spawn positions above 32 units. Tests cover six-unit clearance, all 64 spawns approaching each of three objectives, both travel directions on every deck and a team order reversal at tick 75. They check both corners of diagonal moves for unintended water crossings. Actor-to-actor overlap remains possible.
+
+Windows Blood 0.0.28 passed `blood check` and all 54 VM tests. Optimized LLVM IR generation succeeded for both the rendered field and the scale driver. The existing Linux CSV was measured before the route change. Keep those timings separate from future traversal measurements.

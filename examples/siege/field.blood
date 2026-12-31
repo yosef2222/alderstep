@@ -19,7 +19,8 @@ pub struct Field {
 pub fn Field.new(count: u64) -> Field requires count >= 2 && count <= 64 {
     let f = Field {}
     for i in 0..count {
-        f.units.push(Point { x: if i % 2 == 0 { -300 } else { 300 },
+        let rank: i64 = if i < 32 { 300 } else { 280 }
+        f.units.push(Point { x: if i % 2 == 0 { -rank } else { rank },
             z: ((i / 2) % 16).to_i64() * 20 - 150 })
     }
     f
@@ -36,10 +37,6 @@ pub fn order(id: u64, tick: u64) -> u8 {
     ((id / 4 + id % 2 + tick / 120) % 3).to_u8()
 }
 
-priv fn approach(x: i64, target: i64) -> i64 {
-    if target - x > 4 { x + 4 } else if x - target > 4 { x - 4 } else { target }
-}
-
 /// Validate the entire input before updating any unit.
 pub fn Field.step(mut f: Field, orders: [u8]) -> bool {
     if orders.len != f.units.len() { return false }
@@ -49,8 +46,7 @@ pub fn Field.step(mut f: Field, orders: [u8]) -> bool {
         let target = POSTS[orders[i].to_u64()]
         let dx = ((i / 2) % 8).to_i64() * 7 - 24
         let dz = (i / 16).to_i64() * 11 - 16
-        let here = f.units[i]
-        let next = Point { x: approach(here.x, target.x + dx), z: approach(here.z, target.z + dz) }
+        let next = travel(f.units[i], Point { x: target.x + dx, z: target.z + dz })
         f.units[i] = next
         for j in 0..3u64 {
             if near(next, POSTS[j], 42) { balance[j] += if i % 2 == 0 { 1 } else { -1 } }
