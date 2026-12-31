@@ -95,3 +95,9 @@ The [binding test](tools/bindings.py) compares a native click with a CLI batch, 
 ## Repeated peer interruption
 
 [GitHub Actions](https://github.com/yosef2222/alderstep/actions/runs/52912072891) passed `6e37805`. Under Xvfb, [the contention test](tools/live_stress.py) ran the actual UDP host alongside a worker pinned to the same logical CPU. The rendered player regained its seat twice. The other player retained 50 health after two hits. The rejoined client recovered after a 60-tick pause and was still active at tick 558. A final suspension produced a leave message after 5.00 seconds at tick 858. This test exercises host recovery. It launches replacements directly and keeps the normal launcher's retry limit unchanged.
+
+## Loss during shutdown
+
+The host sends a self-contained terminal snapshot and retries each unacknowledged result up to 12 sends. The delayed test dropped tick 145, the first two terminal messages to both clients and one receipt. Both clients agreed with the host at 50/75 health. The missing receipt triggered exactly 12 sends for that seat. The first dropout assertion assumed the survivor was left. The harness now checks its assigned seat and the complete final state. Three repeated disconnect tests passed, followed by the full live suite and the CPU contention test.
+
+All 46 Linux native and release tests and 46 Windows VM tests passed. Nine relay tests passed in the Linux VM, including malformed, stale, wrong-seat and missed final frames. The original executable traces were unchanged.

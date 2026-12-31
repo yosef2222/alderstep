@@ -1,5 +1,28 @@
 namespace netduel.live
 
+/// Freeze the clock and retry unacknowledged results for at most 12 intervals.
+/// A departed peer cannot keep the host alive indefinitely.
+priv fn close_match(fd: std.os.Fd, peers: [std.sys.SocketAddr], s: relay.Server)
+    needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    let left = relay.final_packet(s.world, false)
+    let right = relay.final_packet(s.world, true)
+    let done = [false, false]
+    for _ in 0..12u64 {
+        if !done[0] { let _ = std.sys.Net.send_to(fd, peers[0], left)? }
+        if !done[1] { let _ = std.sys.Net.send_to(fd, peers[1], right)? }
+        std.sys.Clock.sleep(std.time.nanos(25000000))
+        for _ in 0..64u64 {
+            let .Some(packet) = relay.poll(fd)? else { break }
+            for i in 0..2u64 {
+                if packet.peer == peers[i] && relay.acknowledged(packet.data, s.world.tick, i == 1) {
+                    done[i] = true
+                }
+            }
+            if done[0] && done[1] { return }
+        }
+    }
+}
+
 /// The real-time server is loopback-only. A missing participant cannot stall
 /// the simulation. Stop after a bounded lobby or five seconds without input.
 pub fn main() -> u8 needs { std.sys.Net, std.sys.Stdio, std.sys.Clock, std.sys.Env }
@@ -55,9 +78,9 @@ pub fn main() -> u8 needs { std.sys.Net, std.sys.Stdio, std.sys.Clock, std.sys.E
         for i in 0..2u64 {
             let bytes = relay.state_packet(s.world, i == 1)
             let _ = std.sys.Net.send_to(fd, peers[i], bytes)?
-            if quit { let _ = std.sys.Net.send_to(fd, peers[i], [relay.LEAVE])? }
         }
     }
+    close_match(fd, peers, s)?
     std.sys.Stdio.write_out("${s.world.tick} ${s.world.left.health} ${s.world.right.health}\n")?
     0
 }

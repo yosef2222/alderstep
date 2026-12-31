@@ -19,7 +19,7 @@ Open [the trace viewer](docs/trace-viewer.html) in a browser after downloading t
 
 The [motion table](engine/motion.blood) supports creation, removal and safe slot reuse. The headless examples share motion and point-crossing queries. Their scoring rules live in the games.
 
-The development workspace passes 44 tests on Linux x86-64 under WSL2 and 44 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
+The development workspace passes 46 tests on Linux x86-64 under WSL2 and 46 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
 
 See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 
@@ -99,6 +99,8 @@ On Linux with Blood 0.0.28, LLVM's `wasm-ld` and Chromium on PATH, run `python3 
 On Linux with the desktop dependencies and an X display, run `python3 tools/live.py`. The launcher starts a dedicated host and two windows. The focused window receives A/D, Space and Shift. Switch focus to control the other player. After a knockout, press R in both windows to request a rematch. Escape leaves the match. The host listens only on IPv4 loopback, pairs the first two participants by source address and sends snapshots at a target of 60 Hz. The lobby expires after 30 seconds. Once play starts the host ends the match when a player stops sending input for five seconds.
 
 If a player process crashes, the launcher tries one restart on the same local UDP port. The host keeps simulating while the seat is vacant. Recovery depends on that port remaining available and the client returning within five seconds. Escape exits normally. The demo has no authentication or internet matchmaking.
+
+On shutdown the host freezes simulation and sends each seat a final snapshot with an end marker. Each client replaces its predicted state and acknowledges that tick and seat. The host retries unacknowledged results up to 12 times in total at 25 ms intervals. A client that misses every result still times out.
 
 Run `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24 -noreset' python3 tools/live.py --check` to compare both clients with the host. A second run exits one player after the first two hits, restores that seat and verifies an additional hit by the replacement. A third run repeats recovery on the other client while delaying and dropping datagrams in both directions. The final run checks timeout behavior with a missing peer.
 

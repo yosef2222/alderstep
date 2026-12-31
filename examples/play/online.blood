@@ -37,7 +37,9 @@ priv fn match_loop(fd: std.os.Fd, host: std.sys.SocketAddr, mode: str) -> u8
         for _ in 0..32u64 {
             let .Some(packet) = relay.poll(fd)? else { break }
             if packet.peer != host { continue }
-            if packet.data.len() == 1 && packet.data[0] == relay.LEAVE {
+            if relay.finish(mut replica, session.right, packet.data) {
+                let receipt = relay.receipt(replica.confirmed, packet.data[8] == 1)
+                let _ = std.sys.Net.send_to(fd, host, receipt)?
                 leave = true
                 break
             }

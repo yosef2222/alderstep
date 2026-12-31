@@ -1,5 +1,39 @@
 namespace relay
 
+test "closing snapshot replaces prediction and rejects malformed, old and wrong-seat results" {
+    let c = Replica.new()
+    assert sync(mut c, false, arena.Bout { tick: 40 })
+    local_input(mut c, false, 1)
+    assert c.world.tick == 41 && c.world.left.x == -69
+    let b = arena.Bout { tick: 40 }
+    b.right.health = 50
+    assert !finish(mut c, false, final_packet(arena.Bout { tick: 39 }, false))
+    assert !finish(mut c, false, final_packet(b, true))
+    assert !finish(mut c, false, state_packet(b, false))
+    let bad = final_packet(b, false)
+    bad[11] = 201
+    assert !finish(mut c, false, bad)
+    assert c.world.tick == 41 && c.pending.len() == 1
+    let last = final_packet(b, false)
+    assert state(last).is_none()
+    assert finish(mut c, false, last) && c.world == b && c.pending.len() == 0
+    assert finish(mut c, false, last) && c.world == b
+    let late = Replica.new()
+    assert finish(mut late, false, last) && late.world == b
+}
+
+test "a receipt is specific to the final sequence and seat and cannot act as input" {
+    let ack = receipt(145, true)
+    assert acknowledged(ack, 145, true)
+    assert !acknowledged(ack, 144, true) && !acknowledged(ack, 145, false)
+    assert !acknowledged(input_packet(145, 1), 145, true)
+    let s = Server.new()
+    begin_tick(mut s)
+    assert !accept_input(mut s, false, receipt(1, false))
+    ack[9] = LEAVE
+    assert !acknowledged(ack, 145, true)
+}
+
 test "live packets preserve long sequences and reject forged damage and stale input" {
     let s = Server {}
     for _ in 0..300u64 { begin_tick(mut s) }

@@ -7,7 +7,7 @@ import socket
 import subprocess
 import time
 
-from live import BUILD, announced_port
+from live import BUILD, announced_port, closing_receipt
 from check import ROOT
 
 
@@ -42,7 +42,11 @@ class ActivePeer:
         data, source = self.sock.recvfrom(64)
         if source != self.address:
             raise RuntimeError("Unexpected peer")
-        if data == bytes([66]):
+        ack = closing_receipt(data)
+        if ack:
+            if int.from_bytes(data[:8], "big") != self.tick or data[8] != 0:
+                raise RuntimeError("Unexpected closing state")
+            self.sock.sendto(ack, self.address)
             return False
         if len(data) != 25 or data[8] != 0:
             raise RuntimeError("Lost left seat or malformed snapshot")

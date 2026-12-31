@@ -11,6 +11,13 @@ from delay import DelayedLink
 BUILD = ROOT / "build"
 
 
+def closing_receipt(data):
+    """Return a receipt for a terminal snapshot, preserving tick and seat."""
+    if len(data) == 26 and data[25] == 67 and data[8] in (0, 1):
+        return data[:9] + bytes([68])
+    return None
+
+
 def announced_port(process):
     if not select.select([process.stdout], [], [], 10)[0]:
         raise RuntimeError(f"No port from {process.args}")
@@ -33,16 +40,24 @@ def check_disconnect():
                 lost.settimeout(2)
                 lost.connect(address)
                 lost.send(bytes([65]))
-                if len(lost.recv(64)) != 25:
+                first = lost.recv(64)
+                if len(first) != 25 or first[8] not in (0, 1):
                     raise RuntimeError("Expected initial snapshot")
+                survivor_role = 1 - first[8]
             start = time.monotonic()
             last_tick = 0
+            last_state = None
             while time.monotonic() - start < 10:
                 data = survivor.recv(64)
-                if data == bytes([66]):
+                ack = closing_receipt(data)
+                if ack:
+                    if data[:25] != last_state:
+                        raise RuntimeError(f"Closing state {data[:25]!r} differs from {last_state!r}")
+                    survivor.send(ack)
                     break
-                if len(data) != 25:
+                if len(data) != 25 or data[8] != survivor_role:
                     raise RuntimeError("Malformed snapshot")
+                last_state = data
                 last_tick = int.from_bytes(data[:8], "big")
                 survivor.send((last_tick + 1).to_bytes(8, "big") + bytes([0]))
             else:
