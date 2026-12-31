@@ -41,7 +41,16 @@ jobs:
           cd "$core/engine"
           blood check
           blood test --engine native
+      - name: Install GLX headers and software rendering for workspace tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libx11-dev libgl-dev libglx-dev xvfb xauth xfonts-base libgl1-mesa-dri
       - name: Test Blood and compare both native programs to their expected traces
         run: python3 tools/check.py --native
       - name: Check two-client reconciliation over loopback
         run: python3 tools/network.py
+      - name: Exercise native windows, the editor and game previews under Xvfb
+        run: |
+          bash tools/desktop.sh
+          bash tools/editor.sh

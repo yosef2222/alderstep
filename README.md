@@ -52,6 +52,8 @@ This checks the two CSV files against an independent description of the eight ti
 
 Start with Linux x86-64, Clang 16 or newer, Python 3.9+ and [Blood 0.0.28](https://github.com/anomalyco/blood/releases/tag/v0.0.28). The workspace pins this version. Use the upstream setup instructions or extract the matching release archive and put the directory containing the executable on your PATH. Keep its bundled standard library beside it. Check the release's published SHA-256 before using a downloaded archive.
 
+The full workspace links the desktop bridge for scene and workshop tests. Install `libx11-dev libgl-dev libglx-dev` on Debian or Ubuntu before running the native command. The isolated engine check below has no graphics dependencies.
+
 ```sh
 python3 tools/check.py --native
 ```
@@ -77,7 +79,7 @@ For the full local integration suite run `bash tools/verify.sh` after installing
 
 ## Play the Linux prototype
 
-The optional [desktop package](desktop/) uses X11, GLX and compatibility OpenGL. Install the X11 and GL development headers, Xvfb, xauth, fixed X fonts and Mesa software rendering support. On Debian these are `libx11-dev libgl-dev xvfb xauth xfonts-base libgl1-mesa-dri`. Run the following from the root with a working X display for the interactive client.
+The optional [desktop package](desktop/) uses X11, GLX and compatibility OpenGL. Install the X11 and GL development headers, Xvfb, xauth, fixed X fonts and Mesa software rendering support. On Debian these are `libx11-dev libgl-dev libglx-dev xvfb xauth xfonts-base libgl1-mesa-dri`. Run the following from the root with a working X display for the interactive client.
 
 ```sh
 bash tools/desktop.sh
