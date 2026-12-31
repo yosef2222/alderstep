@@ -13,8 +13,15 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
             return preview(mesh, std.sys.Env.arg(2).unwrap_or("") == "--smoke")
         }
     }
-    let smoke = std.sys.Env.arg(1).unwrap_or("") == "--smoke"
     let d = editor.load(path)?
+    let arg = 1u64
+    while std.sys.Env.arg(arg).unwrap_or("") == "--asset" {
+        let .Some(name) = std.sys.Env.arg(arg + 1) else { return 1 }
+        d.load_mesh(path, name)?
+        arg += 2
+    }
+    let smoke = std.sys.Env.arg(arg).unwrap_or("") == "--smoke"
+    if !smoke && std.sys.Env.arg(arg).is_some() { return 1 }
     let ui = inspector.Inspector.new()
     provide { desktop.Window } {
         if !desktop.Window.open(1200, 680) { return 2 }
@@ -22,7 +29,7 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
         if smoke {
             let code = ui.smoke(mut d)
             if code != 0 { return code }
-            let .Some(output) = std.sys.Env.arg(2) else { return 5 }
+            let .Some(output) = std.sys.Env.arg(arg + 1) else { return 5 }
             d.save(output)?
             return 0
         }

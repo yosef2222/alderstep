@@ -1,4 +1,5 @@
 Package {
     name: "editor"
     caps: [.Fs]
+    deps: [Dep { name: "geometry", caps: [.Fs] }]
 }

@@ -1,29 +1,9 @@
 namespace studio
 
-/// Fit a private copy for viewing. Import and export keep the original units.
-priv fn fit(mesh: geometry.Mesh) -> Vec<geometry.Point> {
-    let a = mesh.minimum()
-    let b = mesh.maximum()
-    let span = b.x - a.x
-    if b.y - a.y > span { span = b.y - a.y }
-    if b.z - a.z > span { span = b.z - a.z }
-    let scale = 420.0f32 / span
-    let points: Vec<geometry.Point> = []
-    for p in mesh.points() {
-        points.push(geometry.Point {
-            x: (p.x - (a.x + b.x) * 0.5) * scale,
-            y: (p.y - (a.y + b.y) * 0.5) * scale,
-            z: (p.z - (a.z + b.z) * 0.5) * scale,
-        })
-    }
-    points
-}
-
 pub fn preview(mesh: geometry.Mesh, smoke: bool) -> u8 needs { desktop.Window } {
-    let points = fit(mesh)
     if !desktop.Window.open(960, 640) { return 2 }
     defer desktop.Window.close()
-    let title = "ALDERSTEP   /   MESH     ${points.len()} positions     ${mesh.triangles().len} triangles"
+    let title = "ALDERSTEP   /   MESH     ${mesh.points().len} positions     ${mesh.triangles().len} triangles"
     let pitch = 18.0f32
     let yaw = -32.0f32
     let rotated = false
@@ -39,12 +19,7 @@ pub fn preview(mesh: geometry.Mesh, smoke: bool) -> u8 needs { desktop.Window } 
             pitch = 18.0
         }
         desktop.Window.begin(0x12202c, pitch, yaw, 640.0, 0.0)
-        for face in mesh.triangles() {
-            let a = points[face.a]
-            let b = points[face.b]
-            let c = points[face.c]
-            desktop.Window.triangle(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, 0x9de8d2)
-        }
+        meshview.draw(mesh, 0.0, 0.0, 0.0, 420.0, true, 0x9de8d2)
         if smoke && desktop.Window.pixels() < 8 { return 3 }
         desktop.Window.text(22, 32, 0xffcf81, std.bytes.of_str(title))
         desktop.Window.text(22, desktop.Window.height() - 24, 0xe9f0e9,

@@ -21,6 +21,14 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
             "step" => .Step
             "undo" => .Undo
             "redo" => .Redo
+            "mesh" => {
+                let index = std.num.parse_u64(std.sys.Env.arg(i).unwrap_or("")) ?? std.u64.MAX
+                let mesh = std.sys.Env.arg(i + 1).unwrap_or("")
+                if index >= d.count() { return 3 }
+                if mesh != "-" { d.load_mesh(path, mesh)? }
+                i += 2
+                .Bind { index, mesh: move mesh }
+            }
             "add" => {
                 let parent = std.num.parse_i64(std.sys.Env.arg(i).unwrap_or("")) ?? -2
                 let name = std.sys.Env.arg(i + 1).unwrap_or("")

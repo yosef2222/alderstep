@@ -3,6 +3,7 @@ Package {
     caps: [.Fs]
     deps: [
         Dep { name: "editor", caps: [.Fs] }
+        Dep { name: "meshview", caps: [.Fs], allow_ffi: true }
         Dep { name: "desktop", caps: [], allow_ffi: true }
     ]
 }

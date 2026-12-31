@@ -16,7 +16,7 @@ test "canonical round trip, undo, redo and branching discard future states" {
 }
 
 test "bad versions, invalid parents, duplicate names and malformed integers fail closed" {
-    for text in ["alderstep 2 0\na -1 0 0 0", "alderstep 1 0\na 0 0 0 0",
+    for text in ["alderstep 3 0\na -1 0 0 0", "alderstep 2 0\na -1 0 0 0", "alderstep 1 0\na 0 0 0 0",
         "alderstep 1 0\na -1 0 0 0\na 0 0 0 0", "alderstep 1 0\na -1 x 0 0"] {
         let invalid = try {
             let _ = parse(text)?
@@ -24,6 +24,40 @@ test "bad versions, invalid parents, duplicate names and malformed integers fail
         } catch { Invalid {} => true }
         assert invalid
     }
+}
+
+test "mesh references are portable sibling files with no traversal or device names" {
+    assert mesh_name("beacon-2_low.obj")
+    for bad in ["../secret.obj", "a/b.obj", "a\\b.obj", "/tmp.obj", "C:evil.obj",
+        ".obj", "aux.obj", "com1.obj", "lpt9.obj", "One.obj", "bad.txt", "foo..obj"] {
+        assert !mesh_name(bad)
+        let invalid = try {
+            let _ = parse("alderstep 2 0\nNode -1 0 0 0 $bad\n")?
+            false
+        } catch { Invalid {} => true }
+        assert invalid
+    }
+}
+
+test "mesh bindings survive deletion, stepping and history without copying geometry" {
+    let plain = "alderstep 1 0\nRoot -1 0 0 0\nLeaf 0 3 4 2\n"
+    let linked = "alderstep 2 0\nRoot -1 0 0 0 -\nLeaf 0 3 4 2 beacon.obj\n"
+    let d = parse(plain)?
+    assert !d.apply(.Bind { index: 1, mesh: "beacon.obj" })
+    let mesh = geometry.parse_obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3")?
+    d.assets.push(Asset { name: "beacon.obj", mesh: move mesh })
+    assert d.apply(.Bind { index: 1, mesh: "beacon.obj" })
+    assert d.text() == linked && parse(linked)?.text() == linked
+    assert d.apply(.Undo) && d.text() == plain
+    assert !d.apply(.Bind { index: 0, mesh: "missing.obj" })
+    assert !d.apply(.Bind { index: 2, mesh: "beacon.obj" })
+    assert d.apply(.Redo) && d.text() == linked
+    assert !d.apply(.Bind { index: 1, mesh: "beacon.obj" })
+    assert d.apply(.Step) && d.values()[1].x == 5 && d.nodes()[1].mesh == "beacon.obj"
+    assert d.apply(.Delete { index: 1 }) && d.assets().len == 1
+    assert d.apply(.Undo) && d.apply(.Undo) && d.text() == linked
+    assert d.apply(.Bind { index: 1, mesh: "-" }) && d.text() == plain
+    assert d.apply(.Undo) && d.text() == linked
 }
 
 test "history is bounded and undo restores the entire tick" {

@@ -83,3 +83,9 @@ The native test edited a spawn, clicked Try scene, verified player movement, ret
 The [beacon](geometry/beacon.obj) was authored here as 22 positions and 36 triangular faces. The CLI exports its coordinates and zero-based indices as JSON. The native preview passed the Xvfb pixel checks before and after a camera rotation and resize. The 960 by 640 window was also inspected visually. The importer accepts position-only triangles. Saved transform documents do not yet bind a mesh to a node.
 
 The 41-test workspace passed without cached verdicts on Linux in native, release and VM modes and on Windows in the VM. Geometry tests cover bounds, coordinate validation, malformed and degenerate faces, unsupported directives, comments and capacity limits. The ten isolated core tests passed without the geometry or desktop packages.
+
+## Linux CI and portable scene assets
+
+The GitHub runner for `ff4f1a1` passed the isolated engine but lacked `GL/glx.h` for three desktop-dependent tests. [Run 52911153594](https://github.com/yosef2222/alderstep/actions/runs/52911153594) passed after `8c755d4` installed the GLX dependencies after the isolated engine step and added the native desktop and editor smoke tests.
+
+The [binding test](tools/bindings.py) compares a native click with a CLI batch, exercises undo and redo, checks a changed pixel under Xvfb, verifies two references to one mesh, moves a bundle and rejects missing, invalid and symlinked assets. Both games passed. Clearing the final reference produced the original version 1 bytes. All 43 Linux native tests and 43 Windows VM tests passed. The two original traces stayed unchanged.

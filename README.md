@@ -19,7 +19,7 @@ Open [the trace viewer](docs/trace-viewer.html) in a browser after downloading t
 
 The [motion table](engine/motion.blood) supports creation, removal and safe slot reuse. The headless examples share motion and point-crossing queries. Their scoring rules live in the games.
 
-The development workspace passes 41 tests on Linux x86-64 under WSL2 and 41 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
+The development workspace passes 43 tests on Linux x86-64 under WSL2 and 43 VM tests on Windows x86-64. Both Linux executables and both browser modules match the original eight-tick traces. The GLX viewport runs on Linux. Native Windows builds still need a Windows C++ toolchain.
 
 See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 
@@ -120,9 +120,9 @@ cp examples/arena/hall.scene build/trial.scene
 ./build/alderstep build/edited.scene
 ```
 
-Click a hierarchy row or use Up/Down to select a node. Use Tab to select X, Z, velocity X or parent and Left/Right to adjust. Add child creates a node at the origin with an unused name. Delete removes a leaf. Undo and redo cover hierarchy changes and transforms together. The toolbar controls play, step, undo, redo and save. Their shortcuts are P, period, Z, Y and F2. Saving atomically replaces the open file. Escape exits without saving pending changes. Try [River Gates](examples/checkpoints/river.scene) with the same tools.
+Click a hierarchy row or use Up/Down to select a node. Use Tab to select X, Z, velocity X, parent or mesh and Left/Right to adjust. Add child creates a node at the origin with an unused name. Delete removes a leaf. Undo and redo cover hierarchy changes, transforms and mesh bindings together. The toolbar controls play, step, undo, redo and save. Their shortcuts are P, period, Z, Y and F2. Saving atomically replaces the open file. Escape exits without saving pending changes. Try [River Gates](examples/checkpoints/river.scene) with the same tools.
 
-The header is `alderstep 1 TICK`. Each scene has 1–256 rows of `NAME PARENT X Z VX` with unique names, zero-based indices, parents before children and -1 for roots. Coordinates are absolute. Reparenting preserves transforms. `scenecli FILE` prints canonical state. Append commands in sequence. Invalid edits exit nonzero without writing partial output. Never redirect into the input file.
+Transform scenes start with `alderstep 1 TICK`. Each scene has 1–256 rows of `NAME PARENT X Z VX` with unique names, zero-based indices, parents before children and -1 for roots. Coordinates are absolute. Reparenting preserves transforms. `scenecli FILE` prints canonical state. Append commands in sequence. Invalid edits exit nonzero without writing partial output. Never redirect into the input file.
 
 | Command | Effect |
 | --- | --- |
@@ -130,6 +130,7 @@ The header is `alderstep 1 TICK`. Each scene has 1–256 rows of `NAME PARENT X 
 | `parent INDEX PARENT` | Attach to an earlier node or detach with -1. |
 | `delete INDEX` | Remove a leaf and renumber subsequent indices and links. |
 | `set INDEX X Z VX` | Change a transform. |
+| `mesh INDEX NAME.obj` | Bind an OBJ next to the scene. Use `mesh INDEX -` to clear it. |
 | `step`, `undo`, `redo` | Advance one tick or navigate the last 64 edits. |
 
 The game reads initial fighter X positions from Hall or racer and gate X/Z positions from River. The preview clock and velocities are editor-only. A game can reject valid generic data, such as a course with unordered gates.
@@ -149,9 +150,23 @@ The [geometry package](geometry/) loads a limited, position-only subset of OBJ. 
 ./build/studio --mesh geometry/beacon.obj
 ```
 
-In the viewer use Q/E to orbit, W/S to tilt and R to reset. It centers and scales a temporary copy. JSON keeps the source coordinates in `vertices` and uses zero-based position indices in `triangles`. The loader accepts comments, `v X Y Z` and `f A B C` using positive indices into preceding vertices. It rejects unsupported directives, nonfinite coordinates and degenerate faces. It reads no external materials. Mesh previews are separate from saved transform scenes.
+In the viewer use Q/E to orbit, W/S to tilt and R to reset. It fits the model to the window during drawing. JSON keeps the source coordinates in `vertices` and uses zero-based position indices in `triangles`. The loader accepts comments, `v X Y Z` and `f A B C` using positive indices into preceding vertices. It rejects unsupported directives, nonfinite coordinates and degenerate faces. It reads no external materials.
 
 The limits are 256 KiB per file, 1,024 bytes per line, 4,096 positions, 8,192 triangles and ±10,000 units per coordinate.
+
+### Bind geometry to a scene
+
+Open `./build/studio geometry/outpost.scene` to see three nodes sharing the beacon. Select Scout and click **Cycle mesh** to attach it. To try the workflow on a copy, run
+
+```sh
+cp geometry/beacon.obj examples/arena/hall.scene build/
+./build/scenecli build/hall.scene mesh 1 beacon.obj undo redo > build/linked.scene
+./build/studio build/hall.scene --asset beacon.obj
+```
+
+Repeat `--asset NAME.obj` to add choices. The inspector cycles through loaded meshes and an empty slot. It fits the longest dimension to 76 world units. The document caches up to 16 distinct OBJ files, shared across nodes and undo history.
+
+Version 2 scenes use `alderstep 2 TICK` with a sixth column on every row, either a sibling OBJ filename or `-`. Filenames use lowercase ASCII letters, digits, hyphens and underscores before `.obj`, with a 64-byte total limit. Keep the scene and its referenced files in the same folder when moving them. Missing, malformed and symlinked assets fail to load. Clearing the last binding restores the version 1 format.
 
 ## Watch and measure Tarnwatch
 

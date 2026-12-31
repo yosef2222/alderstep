@@ -5,6 +5,6 @@ Workspace {
         "desktop", "examples/play", "examples/netduel",
         "editor", "tools/scene", "studio", "examples/siege", "examples/scale", "examples/field",
         "tools/measure", "examples/relay", "examples/workshop", "examples/scenes", "inspector",
-        "geometry"
+        "geometry", "meshview"
     ]
 }

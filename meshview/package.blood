@@ -1,0 +1,8 @@
+Package {
+    name: "meshview"
+    caps: [.Fs]
+    deps: [
+        Dep { name: "desktop", caps: [], allow_ffi: true }
+        Dep { name: "geometry", caps: [.Fs] }
+    ]
+}

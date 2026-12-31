@@ -18,6 +18,8 @@ assert all(len(face) == 3 and all(0 <= i < len(v) for i in face) for face in t)
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24 -noreset' \
     timeout 30 ./build/studio --mesh geometry/beacon.obj --smoke
 echo "Beacon OBJ exported and rendered at two angles"
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24 -noreset' \
+    python3 tools/bindings.py
 tmp="$(mktemp -d)"
 trap 'rm -f "$tmp"/{native,headless,roundtrip,invalid}.scene; rmdir "$tmp"' EXIT
 for pair in examples/arena/hall.scene,-71 examples/checkpoints/river.scene,-319 editor/preview.scene,-114; do
