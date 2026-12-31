@@ -31,8 +31,22 @@ small,footer,section{font-size:14px;color:#526960}
 #status{margin:18px 0 8px;font-size:15px}
 #status.bad{color:#ae3c1a}
 #diff{white-space:pre-wrap;overflow-wrap:anywhere}
-input{position:absolute;opacity:0;width:1px;height:1px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .file:focus-within{outline:3px solid orange}
+#scenes{--ink:#154c40}
+#scenes p{margin:8px 0 14px}
+#scenes .file{display:block;max-width:100%;overflow-wrap:anywhere}
+#scenes .loaders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:10px}
+#scenes .loaders small{display:block;padding:4px 0;overflow-wrap:anywhere}
+#scenes input[type=range]{width:100%;accent-color:var(--ink);margin:12px 0}
+#scenes .scroll{overflow:auto;max-height:300px}
+#scenes table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+#scenes th,#scenes td{padding:7px 10px;border-bottom:1px solid #d6ddd4;overflow-wrap:anywhere}
+#scenes th{position:sticky;top:0;background:#f6f5ee}
+#scenes td:last-child{color:#963811;background:#fff5ee}
+#scenes .bad{color:#963811;overflow-wrap:anywhere}
+#scenes [hidden]{display:none}
+#wasm pre{overflow:auto}
 footer{padding-top:12px}
 @media(max-width:540px){body{padding:15px}article{padding:15px}.track{margin-top:57px}.track i:nth-child(3) span{bottom:38px}}
 </style>
@@ -54,7 +68,21 @@ footer{padding-top:12px}
 <p>Every gate crossed in the forward direction counts, including the endpoint.</p>
 <div class="track" id="racer"></div><small id="race"></small>
 </article>
-<footer>These diagrams show the expected traces. Compare one program’s CSV locally to check its output. Files stay on this device.</footer>
+<article id="scenes">
+<div class="row"><h2>Scene comparison</h2><button id="sample" hidden>Try Outpost</button></div>
+<p>Compare two JSONL files from <code>scenecli --trace</code>. Start at the first difference, then scrub through the remaining ticks.</p>
+<div class="loaders">
+<div><label class="file">Choose baseline<input id="baseline" type="file" accept=".json,.jsonl,application/json"></label><small id="name0">No baseline loaded</small></div>
+<div><label class="file">Choose comparison<input id="candidate" type="file" accept=".json,.jsonl,application/json"></label><small id="name1">No comparison loaded</small></div>
+</div>
+<p id="verdict" role="status"></p>
+<div id="review" hidden>
+<div class="row"><output id="frame"></output><button id="first">First difference</button></div>
+<input type="range" min="0" max="0" value="0" id="scrub" aria-label="Scene frame">
+<div class="scroll"><table id="delta"><thead><tr><th>Node</th><th>Field</th><th>Baseline</th><th>Comparison</th></tr></thead><tbody></tbody></table></div>
+</div>
+</article>
+<footer>The diagrams show the expected CSV traces. Scene comparisons use the selected files. All processing stays on this device.</footer>
 </main>
 <script>
 const el=id=>document.getElementById(id);
@@ -89,7 +117,7 @@ function report(text,detail=''){
   el('status').textContent=text;el('status').className=detail?'bad':'';
   el('diff').hidden=!detail;el('diff').textContent=detail;
 }
-function reset(){el('file').value='';report('Reference data · No executable output loaded');draw(4)}
+function reset(){el('file').value='';report('Reference data · No executable output loaded');draw(4);sceneViewer.reset()}
 el('reset').onclick=reset;
 el('file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
@@ -109,6 +137,125 @@ el('file').onchange=async e=>{
     report(label+' · All eight rows match the reference');
   }catch(err){report('Could not compare this file',err.message)}
 };
+const sceneViewer=(()=>{
+  const keys=['name','parent','x','z','vx','mesh','percent','yaw'];
+  const traces=[null,null], generation=[0,0], fields=['baseline','candidate'];
+  const scrub=el('scrub'), verdict=el('verdict'), body=el('delta').querySelector('tbody');
+  const within=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
+  const tickValue=(key,value,context)=>{
+    if(key!=='tick')return value;
+    if(Number.isSafeInteger(value))return BigInt(value);
+    if(context && /^[0-9]{1,20}$/.test(context.source))return BigInt(context.source);
+    throw Error('Invalid tick or unsupported integer precision.');
+  };
+  function parse(text){
+    const lines=text.trimEnd().split(/\r?\n/,242);
+    if(!text.trim() || lines.length>241)throw Error('Choose a trace with 1 to 241 frames.');
+    let previous;
+    return lines.map((line,i)=>{
+      let data;
+      try{data=JSON.parse(line,tickValue)}catch{throw Error('Invalid JSON or tick on line '+(i+1)+'.')}
+      if(data?.schema!==1 || typeof data.tick!=='bigint' || data.tick<0n || data.tick>=18446744073709551615n ||
+         (i>0 && data.tick!==previous+1n) || !Array.isArray(data.nodes) || !within(data.nodes.length,1,256))
+        throw Error('Invalid schema, node count or tick sequence on line '+(i+1)+'.');
+      previous=data.tick;
+      const seen=new Set();
+      data.nodes.forEach((n,j)=>{
+        if(n?.index!==j || typeof n.name!=='string' || !/^[!-~]{1,32}$/.test(n.name) || seen.has(n.name) ||
+           !within(n.parent,-1,j-1) || !within(n.x,-350,350) || !within(n.z,-174,174) || !within(n.vx,-32,32) ||
+           typeof n.mesh!=='string' || !/^(?:-|[a-z0-9_-]{1,60}\.obj)$/.test(n.mesh) ||
+           /^(?:con|prn|aux|nul|com\d|lpt\d)\.obj$/.test(n.mesh) ||
+           !within(n.percent,10,400) || !within(n.yaw,0,359) || (n.mesh==='-' && (n.percent!==100 || n.yaw!==0)))
+          throw Error('Invalid node '+j+' on line '+(i+1)+'.');
+        seen.add(n.name);
+      });
+      return data;
+    });
+  }
+  function differences(i){
+    const a=traces[0][i],b=traces[1][i],rows=[];
+    if(!a || !b || a.tick!==b.tick)return [['Scene','tick',a?.tick??'Missing',b?.tick??'Missing']];
+    for(let j=0;j<Math.max(a.nodes.length,b.nodes.length);j++){
+      const x=a.nodes[j],y=b.nodes[j];
+      if(!x || !y){rows.push(['#'+j,'node',x?.name??'Missing',y?.name??'Missing']);continue}
+      for(const field of keys)if(x[field]!==y[field])rows.push(['#'+j+' '+x.name,field,x[field],y[field]]);
+    }
+    return rows;
+  }
+  function show(i){
+    const rows=differences(i), tick=(traces[0][i]??traces[1][i]).tick;
+    scrub.value=i;
+    scrub.setAttribute('aria-valuetext','Tick '+tick);
+    const summary=rows.length===1?'1 differing field':rows.length+' differing fields';
+    el('frame').textContent='Tick '+tick+' · '+(rows.length?summary:'All fields match');
+    el('delta').hidden=!rows.length;
+    body.replaceChildren();
+    for(const row of rows){
+      const tr=body.insertRow();
+      for(const value of row)tr.insertCell().textContent=String(value);
+    }
+  }
+  function compare(){
+    verdict.className='';verdict.textContent='';el('review').hidden=true;
+    if(!traces[0] || !traces[1])return;
+    const count=Math.max(traces[0].length,traces[1].length);
+    let i=0;
+    while(i<count && differences(i).length===0)i++;
+    el('first').hidden=i===count;
+    el('first').onclick=()=>show(i);
+    if(i===count)verdict.textContent='Matching traces · '+count+' frames';
+    else{
+      const row=differences(i)[0];
+      verdict.className='bad';
+      verdict.textContent='First difference at tick '+(traces[0][i]??traces[1][i]).tick+' · '+row[0]+' · '+row[1];
+    }
+    scrub.max=count-1;
+    el('review').hidden=false;
+    show(i===count?0:i);
+  }
+  function label(slot,message,invalid=false){
+    const target=el('name'+slot);
+    target.className=invalid?'bad':'';
+    target.textContent=message;
+  }
+  function load(slot,name,text){
+    traces[slot]=null;compare();
+    try{
+      traces[slot]=parse(text);
+    }catch(error){label(slot,name+' · '+error.message,true);return}
+    label(slot,name+' · '+traces[slot].length+(traces[slot].length===1?' frame':' frames'));
+    compare();
+  }
+  function clear(){
+    fields.forEach((id,i)=>{
+      generation[i]++;traces[i]=null;el(id).value='';
+      label(i,i?'No comparison loaded':'No baseline loaded');
+    });
+    body.replaceChildren();compare();
+  }
+  fields.forEach((id,i)=>{
+    el(id).onchange=async e=>{
+      const file=e.target.files[0];if(!file)return;
+      const serial=++generation[i];
+      traces[i]=null;compare();
+      label(i,'Reading '+file.name);
+      try{
+        if(file.size>20*1024*1024)throw Error('Maximum trace size is 20 MiB.');
+        const text=await file.text();
+        if(serial===generation[i])load(i,file.name,text);
+      }catch(error){
+        if(serial!==generation[i])return;
+        label(i,file.name+' · '+error.message,true);
+      }
+    };
+  });
+  scrub.oninput=()=>show(Number(scrub.value));
+  function sample(a,b){
+    el('sample').hidden=false;
+    el('sample').onclick=()=>{clear();load(0,'Outpost',a);load(1,'Outpost · faster scout',b)};
+  }
+  return {reset:clear,sample};
+})();
 reset();
 </script>
 <!-- browser-host -->

@@ -115,3 +115,7 @@ The Outpost scene shows three instances with two scales and three angles using a
 ## Headless scene inspection
 
 [Both hosted jobs](https://github.com/yosef2222/alderstep/actions/runs/52913353994) passed the pose changes at `a54d33e`. The scene CLI now exports typed JSON snapshots and up to 240 transform steps. A separate Python reader checked all 241 states for the expected motion, clamping, escaped node name and pose. It verified that the first state matched a standalone snapshot and the file remained unchanged. Invalid batches, excessive lengths and a tick overflow produced no partial output. The workspace passed 50 tests each in Linux VM, native and optimized native runs and 50 Windows VM tests. Native CSV checks remained unchanged.
+
+## Scene trace comparison
+
+[Both jobs](https://github.com/yosef2222/alderstep/actions/runs/52913648181) passed for `9b0865c`. The generated offline viewer compares two 13-frame Outpost runs. Chromium located Scout's velocity change at tick 6 and the first position change at tick 7. The [browser checks](tools/scene-viewer-test.js) cover equal inputs, missing frames, malformed records, markup in names, consecutive ticks near the unsigned limit and reset during a read. The check supplies file text in memory because Chromium can dump the page before asynchronous disk reads complete. Both WebAssembly examples matched native output and the original fixtures. All 50 Linux native tests passed.

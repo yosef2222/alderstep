@@ -96,6 +96,10 @@ The Blood client owns input mapping, scenes, camera and the fixed clock. [The C 
 
 On Linux with Blood 0.0.28, LLVM's `wasm-ld` and Chromium on PATH, run `python3 tools/browser.py --check`. Set `BLOOD_WASM_LD` or `CHROMIUM` to an absolute executable path when using a versioned binary. Open `build/web/index.html` offline to repeat the two WebAssembly runs and expand their CSV output. The diagrams still show the independent reference data.
 
+Under **Scene comparison**, select **Try Outpost**. The first six frames match. At tick 6, Scout's velocity changes from 2 to 4. Move the slider to tick 7 to see how this affects position. **First difference** returns to the original change. The build generates both traces from the native scene CLI.
+
+You can also compare your own files in either the built page or [the standalone viewer](docs/trace-viewer.html). Choose two `scenecli --trace` outputs or two `--json` snapshots. The viewer compares frames in order and nodes by index, lists every changed field and reports missing frames. Each file may contain up to 241 consecutive frames and 20 MiB. Browsers without support for the JSON reviver's source text reject ticks above the safe integer range to avoid rounding.
+
 ## Run a live local duel
 
 On Linux with the desktop dependencies and an X display, run `python3 tools/live.py`. The launcher starts a dedicated host and two windows. The focused window receives A/D, Space and Shift. Switch focus to control the other player. After a knockout, press R in both windows to request a rematch. Escape leaves the match. The host listens only on IPv4 loopback, pairs the first two participants by source address and sends snapshots at a target of 60 Hz. The lobby expires after 30 seconds. Once play starts the host ends the match when a player stops sending input for five seconds.
