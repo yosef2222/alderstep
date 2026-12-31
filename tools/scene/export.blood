@@ -1,0 +1,59 @@
+namespace scenecli
+
+/// Keep the interchange schema independent of the scene storage version.
+@derive(std.Json)
+priv struct Row {
+    index: u64,
+    name: str,
+    parent: i64,
+    x: i64,
+    z: i64,
+    vx: i64,
+    mesh: str,
+    percent: i64,
+    yaw: i64,
+}
+
+@derive(std.Json)
+priv struct Snapshot {
+    schema: u64,
+    tick: u64,
+    nodes: Vec<Row>,
+}
+
+pub fn snapshot(d: editor.Document) -> str {
+    let rows: Vec<Row> = []
+    for i in 0..d.count() {
+        let n = d.nodes()[i]
+        let t = d.values()[i]
+        rows.push(Row { index: i, name: n.name.clone(), parent: n.parent,
+            x: t.x, z: t.z, vx: t.vx, mesh: n.mesh.clone(), percent: n.pose.percent, yaw: n.pose.yaw })
+    }
+    let data = Snapshot { schema: 1, tick: d.tick(), nodes: move rows }
+    std.json.encode(data)
+}
+
+pub fn can_trace(tick: u64, steps: u64) -> bool {
+    steps <= 240 && tick < std.u64.MAX - steps
+}
+
+test "snapshot round trips escaped names, hierarchy, motion and pose" {
+    let d = editor.parse("alderstep 3 19\nRoot -1 0 0 0 - 100 0\nA\\B\"C 0 349 -3 2 beacon.obj 170 345\n")?
+    let text = snapshot(d)
+    let data = std.json.decode<Snapshot>(text)?
+    assert data.schema == 1 && data.tick == 19 && data.nodes.len() == 2
+    let n = data.nodes[1]
+    assert n.index == 1 && n.parent == 0 && n.name == "A\\B\"C"
+    assert n.mesh == "beacon.obj" && n.percent == 170 && n.yaw == 345
+    assert n.x == 349 && n.z == -3 && n.vx == 2
+    assert d.apply(.Step)
+    assert std.json.decode<Snapshot>(snapshot(d))?.nodes[1].x == 350
+    assert d.apply(.Undo) && snapshot(d) == text
+}
+
+test "trace preflight rejects overflowing endpoints and excessive steps" {
+    assert can_trace(0, 0) && can_trace(0, 240)
+    assert !can_trace(0, 241) && !can_trace(0, std.u64.MAX)
+    assert can_trace(std.u64.MAX - 241, 240)
+    assert !can_trace(std.u64.MAX - 240, 240)
+}

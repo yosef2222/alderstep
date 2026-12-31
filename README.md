@@ -19,7 +19,7 @@ Open [the trace viewer](docs/trace-viewer.html) in a browser after downloading t
 
 The [motion table](engine/motion.blood) supports creation, removal and safe slot reuse. The headless examples share motion and point-crossing queries. Their scoring rules live in the games.
 
-The development workspace passes 48 tests on Linux x86-64 under WSL2 and 48 VM tests on Windows x86-64. CI also builds the headless examples on Windows Server 2022 and runs 14 native tests there. Both native platforms and both browser modules match the original eight-tick traces. The graphical client requires Linux GLX.
+The development workspace passes 50 tests on Linux x86-64 under WSL2 and 50 VM tests on Windows x86-64. CI also builds the headless examples on Windows Server 2022 and runs 14 native tests there. Both native platforms and both browser modules match the original eight-tick traces. The graphical client requires Linux GLX.
 
 See [progress](PROGRESS.md) and [the roadmap](ROADMAP.md) for verified features and remaining work. The larger original medieval game is a separate project. These examples require no game assets or AI service.
 
@@ -147,6 +147,17 @@ Transform scenes start with `alderstep 1 TICK`. Each scene has 1–256 rows of `
 | `step`, `undo`, `redo` | Advance one tick or navigate the last 64 edits. |
 
 The game reads initial fighter X positions from Hall or racer and gate X/Z positions from River. The preview clock and velocities are editor-only. A game can reject valid generic data, such as a course with unordered gates.
+
+### Inspect or replay a scene from a script
+
+Build the command-line tool with `blood build scenecli.main -o build/scenecli` after creating the build directory. No display or AI service is needed. Either output mode accepts the edit commands above.
+
+```sh
+./build/scenecli --json geometry/outpost.scene pose 0 125 45
+./build/scenecli --trace geometry/outpost.scene 240 > build/outpost.jsonl
+```
+
+`--json FILE` emits one object after all edits. `--trace FILE STEPS` writes that same object and one more per transform step, each on its own line. The limit is 240 steps, so the example includes 241 states. Each object has `schema` (currently 1), `tick` and an ordered `nodes` array. Every node has `index`, `name`, `parent`, `x`, `z`, `vx`, `mesh`, `percent` and `yaw`. The output describes the editor simulation. It omits combat and scoring. Invalid edits and tick overflow are rejected before output. Neither mode saves the document.
 
 ### Try unsaved edits
 

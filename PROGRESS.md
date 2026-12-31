@@ -111,3 +111,7 @@ An uncached clean Linux clone of that commit passed `bash tools/verify.sh` and a
 ## Per-node mesh controls
 
 The Outpost scene shows three instances with two scales and three angles using a shared object. The v3 inspector and CLI saved matching files in both games and the bindings test checked canonical v2 and v1 output. The 48-test suite covers a quarter turn, pose bounds, preserving redo on failure and restoring mesh parameters after undo. Linux VM, native and release runs and the Windows VM passed.
+
+## Headless scene inspection
+
+[Both hosted jobs](https://github.com/yosef2222/alderstep/actions/runs/52913353994) passed the pose changes at `a54d33e`. The scene CLI now exports typed JSON snapshots and up to 240 transform steps. A separate Python reader checked all 241 states for the expected motion, clamping, escaped node name and pose. It verified that the first state matched a standalone snapshot and the file remained unchanged. Invalid batches, excessive lengths and a tick overflow produced no partial output. The workspace passed 50 tests each in Linux VM, native and optimized native runs and 50 Windows VM tests. Native CSV checks remained unchanged.

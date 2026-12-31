@@ -1,4 +1,5 @@
-"""Check portable scene/OBJ bundles with the compiled Linux tools under Xvfb."""
+"""Check portable scene/OBJ bundles and scene traces with the compiled tools."""
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -65,6 +66,33 @@ def main():
         if cli(relocated) != pair:
             raise RuntimeError("Relocating the scene with its asset changed its contents")
         print("Both game scenes passed binding, undo, reload, relocation and rejection checks")
+
+        name = 'A\\B"C'
+        edits = ["add", "0", name, "set", "6", "-120", "8", "3", "undo", "redo"]
+        first = cli("--json", relocated, *edits)
+        if first != cli("--trace", relocated, "0", *edits):
+            raise RuntimeError("Zero-step trace did not match the edited snapshot")
+        trace = cli("--trace", relocated, "240", *edits)
+        frames = [json.loads(row) for row in trace.splitlines()]
+        if len(frames) != 241 or not trace.startswith(first):
+            raise RuntimeError("Missing trace endpoints")
+        for tick, frame in enumerate(frames):
+            actor, extra = frame["nodes"][1], frame["nodes"][6]
+            if frame["schema"] != 1 or frame["tick"] != tick or extra["name"] != name:
+                raise RuntimeError("Invalid trace header or string escaping")
+            if extra["x"] != min(350, -120 + 3 * tick) or extra["z"] != 8:
+                raise RuntimeError(f"Incorrect preview motion at {tick}")
+            if (actor["mesh"], actor["percent"], actor["yaw"]) != ("beacon.obj", 125, 45):
+                raise RuntimeError("Lost mesh parameters during trace")
+        cli("--json", relocated, "step", "delete", "0", reject=True)
+        cli("--trace", relocated, "241", reject=True)
+        cli("--trace", relocated, "-1", reject=True)
+        end = folder / "end.scene"
+        end.write_text(f"alderstep 1 {2**64 - 2}\nRoot -1 0 0 0\n", encoding="ascii")
+        cli("--trace", end, "1", reject=True)
+        if relocated.read_bytes() != pair:
+            raise RuntimeError("Headless export modified its input")
+        print("Validated 241 JSON frames, escaped names, tick bounds and atomic rejection")
 
 
 if __name__ == "__main__":
